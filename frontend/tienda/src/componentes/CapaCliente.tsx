@@ -99,7 +99,12 @@ export function CapaCliente({
   const [busqueda, setBusqueda] = useState("");
   // En el checkout el pedido YA es la página, con su total fijo abajo: la
   // barra "Ver pedido" llevaría al mismo sitio y en el móvil tapaba ese total.
-  const enCheckout = usePathname() === "/tienda/pedido";
+  const ruta = usePathname();
+  const enCheckout = ruta === "/tienda/pedido";
+  // En la mesa se pide con su propia barra (`ExperienciaMesa`): el carrito de
+  // la tienda es otro pedido —con envío y datos de cliente— y mostrar los dos
+  // haría que alguien sentado en el restaurante pidiera a domicilio.
+  const enMesa = ruta === "/mesa";
 
   // El carrito y el ultimo pedido se guardan con `skipHydration` (ver
   // `estado/carrito.ts` y `estado/ultimoPedido.ts`): la primera pintura del
@@ -136,7 +141,7 @@ export function CapaCliente({
         >
           {children}
           <WhatsAppButton />
-          {!enCheckout && (
+          {!enCheckout && !enMesa && (
             <>
               <MobileCartBar onAbrir={() => setCarritoAbierto(true)} />
               <BarraPedidoEscritorio onAbrir={() => setCarritoAbierto(true)} />

@@ -9,7 +9,17 @@ whitenoise==6.8.2
 psycopg2-binary==2.9.11
 Pillow==12.2.0
 weasyprint==68.1
+# QR de las mesas (apps.servicio_qr). Puro Python, sin dependencias.
+segno==1.6.6
 gunicorn==23.0.0
+# Tiempo real del panel (apps.tiempo_real): WebSocket por ASGI. Gunicorn
+# gestiona los procesos y cada uno corre Uvicorn; Redis reparte los avisos
+# entre procesos.
+channels==4.3.1
+channels-redis==4.3.0
+uvicorn==0.35.0
+uvicorn-worker==0.3.0
+websockets==15.0.1
 
 # Almacenamiento de media en Cloudflare R2 (protocolo S3)
 django-storages==1.14.6

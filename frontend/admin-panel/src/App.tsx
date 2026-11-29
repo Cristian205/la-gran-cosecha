@@ -14,6 +14,10 @@ import { OrdersPage } from "./pages/orders/OrdersPage";
 import { PendingProductsPage } from "./pages/PendingProductsPage";
 import { PosPage } from "./pages/pos/PosPage";
 import { ReservationsPage } from "./pages/reservations/ReservationsPage";
+import { MenusPage } from "./pages/menus/MenusPage";
+import { MesasPage } from "./pages/mesas/MesasPage";
+import { CocinaPage } from "./pages/cocina/CocinaPage";
+import { Inicio } from "./pages/cocina/Inicio";
 import { DeliveryPage } from "./pages/delivery/DeliveryPage";
 import PlanoPage from "./pages/plano/PlanoPage";
 import { ProductsPage } from "./pages/products/ProductsPage";
@@ -26,6 +30,18 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* La cocina va a pantalla completa, fuera del armazón con barra lateral:
+            es una tablet en la pared. */}
+        <Route
+          path="/cocina"
+          element={
+            <ProtectedRoute>
+              <RequierePermiso permiso="preparacion.view_comanda">
+                <CocinaPage />
+              </RequierePermiso>
+            </ProtectedRoute>
+          }
+        />
         <Route
           element={
             <ProtectedRoute>
@@ -33,7 +49,7 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={<Inicio><DashboardPage /></Inicio>} />
           <Route
             path="/productos"
             element={
@@ -55,6 +71,22 @@ export default function App() {
             element={
               <RequierePermiso permiso="pos.add_venta">
                 <PosPage />
+              </RequierePermiso>
+            }
+          />
+          <Route
+            path="/menus"
+            element={
+              <RequierePermiso permiso="menus.view_menu">
+                <MenusPage />
+              </RequierePermiso>
+            }
+          />
+          <Route
+            path="/mesas"
+            element={
+              <RequierePermiso permiso="servicio_qr.view_sesionmesa">
+                <MesasPage />
               </RequierePermiso>
             }
           />

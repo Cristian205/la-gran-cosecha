@@ -37,7 +37,7 @@ const CLAVE = process.env.TENANCY_CLAVE_SERVIDOR ?? "";
  * ajustes. Decirlo con nombre y apellidos sale en los registros y ahorra la
  * cacería.
  */
-function baseDeLaApi(): string {
+export function baseDeLaApi(): string {
   const base = API.trim().replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(base)) {
     throw new Error(
@@ -60,7 +60,7 @@ const REVALIDAR = Number(process.env.REVALIDAR_SEGUNDOS ?? 60);
  * enviar y el backend lo resuelve contra su tabla `Domain`. Las dos van
  * acreditadas con la clave: sin ella el backend las ignora.
  */
-function cabecerasDelNegocio(slug: string | null, host: string): Record<string, string> {
+export function cabecerasDelNegocio(slug: string | null, host: string): Record<string, string> {
   if (!CLAVE) return {};
   return slug
     ? { "X-Tenant": slug, "X-Tenant-Key": CLAVE }

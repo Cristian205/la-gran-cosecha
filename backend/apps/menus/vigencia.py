@@ -36,7 +36,7 @@ def _local(ahora=None):
     return timezone.localtime(ahora or timezone.now())
 
 
-def _rige_el_dia(menu: Menu, dia) -> bool:
+def rige_el_dia(menu: Menu, dia) -> bool:
     if menu.tipo == Menu.Tipo.DIARIO:
         return menu.fecha == dia
     return dia.weekday() in (menu.dias_semana or [])
@@ -63,7 +63,7 @@ def menus_de_hoy(ahora=None, ubicacion=None) -> list:
     if ubicacion is not None:
         consulta = consulta.filter(Q(ubicacion__isnull=True) | Q(ubicacion=ubicacion))
 
-    menus = [m for m in consulta if _rige_el_dia(m, hoy)]
+    menus = [m for m in consulta if rige_el_dia(m, hoy)]
     menus.sort(key=lambda m: (-m.prioridad, m.hora_inicio, m.pk))
     return menus
 
@@ -91,7 +91,7 @@ def se_puede_pedir(menu: Menu, ahora=None) -> bool:
     local = _local(ahora)
     return (
         menu.estado == Menu.Estado.PUBLICADO
-        and _rige_el_dia(menu, local.date())
+        and rige_el_dia(menu, local.date())
         and estado_publico(menu, ahora) == EstadoPublico.ABIERTO
     )
 

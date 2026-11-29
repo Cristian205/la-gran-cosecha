@@ -53,4 +53,4 @@ EXPOSE 8000
 # datos se vea como "healthcheck service unavailable" y nada mas.
 # Se mantiene para Render y para un `docker run` local.
 # exec: gunicorn hereda el PID 1 y recibe el SIGTERM al reiniciar.
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.asgi:application"]

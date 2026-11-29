@@ -85,6 +85,45 @@ class PuntoQR(ModeloConTenant):
         return f"/m/{self.recurso.codigo}/{self.token}"
 
 
+class EventoPuntoQR(ModeloConTenant):
+    """
+    Lo que se le hizo a un QR: crearlo, rotarlo, desactivarlo.
+
+    Rotar deja inservible un código pegado en una mesa. Si un sábado los
+    comensales de la terraza no pueden pedir, la primera pregunta es «¿quién
+    tocó el QR y cuándo?», y la respuesta tiene que estar aquí.
+    """
+
+    TIPOS = [
+        ("CREADO", "QR creado"),
+        ("ROTADO", "QR rotado"),
+        ("DESACTIVADO", "QR desactivado"),
+        ("ACTIVADO", "QR activado"),
+    ]
+
+    punto = models.ForeignKey(PuntoQR, on_delete=models.CASCADE, related_name="eventos")
+    tenant_heredado_de = "punto"
+
+    tipo = models.CharField(max_length=12, choices=TIPOS)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "servicio_qr_eventopuntoqr"
+        verbose_name = "Evento de QR"
+        verbose_name_plural = "Eventos de QR"
+        ordering = ["-fecha", "-id"]
+
+    def __str__(self):
+        return f"{self.punto} · {self.get_tipo_display()}"
+
+
 # ==========================================================================
 # 2. LA MESA ABIERTA
 # ==========================================================================
@@ -187,7 +226,11 @@ class Borrador(ModeloConTenant):
     )
     tenant_heredado_de = "sesion"
 
-    clave_hash = models.CharField(max_length=64, unique=True)
+    #: El hash del secreto del DISPOSITIVO, no del borrador: el mismo móvil
+    #: conserva su cookie de una ronda a la siguiente, y así puede ver sus
+    #: pedidos anteriores de la misma mesa. Lo que es único es el borrador
+    #: ABIERTO de cada dispositivo (ver la restricción de abajo).
+    clave_hash = models.CharField(max_length=64, db_index=True)
     estado = models.CharField(
         max_length=12, choices=Estado.choices, default=Estado.BORRADOR
     )
@@ -215,6 +258,11 @@ class Borrador(ModeloConTenant):
         verbose_name_plural = "Borradores de pedido"
         ordering = ["-fecha_creacion"]
         constraints = [
+            models.UniqueConstraint(
+                fields=["clave_hash"],
+                condition=Q(estado="BORRADOR"),
+                name="servicio_un_borrador_abierto_por_dispositivo",
+            ),
             # Confirmado y sin pedido, o con pedido y sin confirmar, es un
             # borrador a medio convertir: justo lo que la transacción única
             # existe para que no se vea nunca.

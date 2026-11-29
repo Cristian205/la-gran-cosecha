@@ -335,10 +335,19 @@ class DetallePedido(ModeloConTenant):
 
     def save(self, *args, **kwargs):
         self.full_clean()
-        if self.pk is None and self.presentacion and self.origen == "CLIENTE":
+        if (
+            self.pk is None
+            and self.presentacion
+            and self.origen == "CLIENTE"
+            and not getattr(self, "precio_calculado_en_servidor", False)
+        ):
             # Lo que pide el cliente se cobra al precio del catálogo, diga lo
             # que diga el carrito. Una línea que agrega el negocio, en cambio,
             # lleva el precio que el negocio decidió al agregarla.
+            #
+            # La excepción la marca quien ya calculó el precio en el servidor
+            # sin escuchar al cliente: el pedido de la mesa cobra el precio
+            # del MENÚ de hoy más los adicionales, que no es el del catálogo.
             self.precio_unitario = self.presentacion.precio_unitario
         if self.pk is None and self.origen == "CLIENTE" and self.cantidad_original is None:
             self.cantidad_original = self.cantidad

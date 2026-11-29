@@ -267,3 +267,55 @@ class ItemMenu(ModeloConTenant):
     @property
     def esta_disponible(self) -> bool:
         return not self.agotado and (self.cupo is None or self.vendidos < self.cupo)
+
+
+# ==========================================================================
+# 3. AUDITORÍA
+# ==========================================================================
+class EventoMenu(ModeloConTenant):
+    """
+    Lo que le pasó a un menú, quién y cuándo. Solo se añade; nunca se edita.
+
+    Cuelga del MENÚ y no del plato, y guarda en `datos` una copia de lo que
+    había (nombre del plato, precio antes y después): quitar un plato o
+    borrarlo del catálogo no puede borrar la prueba de que costó lo que costó.
+    Es el mismo criterio que `orders.EventoPedido`.
+    """
+
+    TIPOS = [
+        ("CREADO", "Menú creado"),
+        ("EDITADO", "Datos del menú editados"),
+        ("PUBLICADO", "Publicado"),
+        ("PAUSADO", "Pausado"),
+        ("REANUDADO", "Reanudado"),
+        ("FINALIZADO", "Finalizado"),
+        ("DUPLICADO", "Creado como copia"),
+        ("PLATO_AGREGADO", "Plato agregado"),
+        ("PLATO_QUITADO", "Plato quitado"),
+        ("PLATO_EDITADO", "Plato editado"),
+        ("AGOTADO", "Plato agotado"),
+        ("REPUESTO", "Plato repuesto"),
+    ]
+
+    menu = models.ForeignKey(Menu, on_delete=models.CASCADE, related_name="eventos")
+    tenant_heredado_de = "menu"
+    tipo = models.CharField(max_length=20, choices=TIPOS)
+    descripcion = models.CharField(max_length=300)
+    datos = models.JSONField(default=dict, blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "menus_eventomenu"
+        verbose_name = "Evento de menú"
+        verbose_name_plural = "Eventos de menú"
+        ordering = ["-fecha", "-id"]
+
+    def __str__(self):
+        return f"{self.menu} · {self.get_tipo_display()}"

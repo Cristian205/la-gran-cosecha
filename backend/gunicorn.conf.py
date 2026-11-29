@@ -11,6 +11,11 @@ import os
 # el healthcheck sin respuesta ("service unavailable").
 bind = f"0.0.0.0:{os.environ.get('PORT', '8000')}"
 workers = int(os.environ.get("WEB_CONCURRENCY", "2"))
+# Uvicorn y no el worker síncrono de siempre: el panel abre un WebSocket
+# (`/ws/panel/`) que se queda conectado, y un worker síncrono quedaría
+# ocupado por cada pantalla de cocina abierta. Las vistas de Django siguen
+# siendo síncronas; Django las corre cada una en su hilo (ver config/asgi.py).
+worker_class = "uvicorn_worker.UvicornWorker"
 # Las facturas PDF con WeasyPrint pueden pasar de 30 s.
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", "120"))
 # Al recibir SIGTERM en un redeploy, margen para terminar lo que esté en curso.
