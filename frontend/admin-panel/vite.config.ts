@@ -19,6 +19,12 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8000",
       "/media": "http://localhost:8000",
+      // En producción el manifiesto lo sirve `api/manifiesto.js` (Vercel); en
+      // desarrollo se le pide directo al backend, para el panel de localhost.
+      "/manifest.webmanifest": {
+        target: "http://localhost:8000",
+        rewrite: () => "/api/content/app-panel/manifiesto/?panel=localhost",
+      },
     },
   },
   build: {
