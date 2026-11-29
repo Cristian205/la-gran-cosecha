@@ -115,8 +115,29 @@ class Pedido(ModeloConTenant):
         ("TELEFONO", "Teléfono"),
         ("WHATSAPP", "WhatsApp"),
         ("MOSTRADOR", "Mostrador"),
+        # Este no lo apunta nadie: lo pone `servicio_qr` al confirmar el pedido
+        # que un comensal armó escaneando el QR de su mesa.
+        ("MESA", "Mesa (QR)"),
     ]
+    #: Los que una persona puede elegir en «Registrar pedido». «Mesa (QR)» se
+    #: queda fuera: un pedido de mesa escrito a mano no tendría sesión, cupo
+    #: reservado ni comanda, y en la lista de pedidos parecería uno de verdad.
+    CANALES_DEL_PANEL = [c for c in CANALES if c[0] != "MESA"]
     canal = models.CharField(max_length=12, choices=CANALES, blank=True, default="", db_default="")
+
+    # ---- Lo que aporta el módulo de origen -------------------------------
+
+    #: Número corto que se canta en la cocina: «el 37». Consecutivo por negocio
+    #: y día de operación, no global: un número de seis cifras no se grita por
+    #: encima de una campana. Nulo en los pedidos que no lo necesitan (todos
+    #: los de antes, y los de la tienda y el panel).
+    numero_dia = models.PositiveIntegerField(null=True, blank=True)
+    fecha_operacion = models.DateField(null=True, blank=True)
+    #: Lo que aporta el módulo que originó el pedido, igual que
+    #: `pos.Venta.contexto`: {"recurso_id": 4, "recurso_nombre": "Mesa 4",
+    #: "sesion_id": 91}. `orders` no sabe qué es una mesa, y no debe saberlo:
+    #: la dependencia va de `servicio_qr` hacia aquí, nunca al revés.
+    contexto = models.JSONField(default=dict, blank=True, db_default={})
 
     # ---- Logística que anota el negocio --------------------------------
     #
@@ -154,6 +175,13 @@ class Pedido(ModeloConTenant):
             # dentro del negocio; sin este índice cada consulta recorre todos
             # los pedidos del negocio para quedarse con un mes.
             models.Index(fields=["tenant", "fecha_pedido"], name="ui_pedido_tenant_fecha_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "fecha_operacion", "numero_dia"],
+                condition=models.Q(numero_dia__isnull=False),
+                name="orders_un_numero_por_dia",
+            ),
         ]
 
     @property
@@ -271,6 +299,14 @@ class DetallePedido(ModeloConTenant):
     precio_original = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     #: Observación de la línea («maduros para el viernes», «sin hojas»).
     nota = models.TextField(blank=True, default="", db_default="")
+    #: Las opciones elegidas, congeladas como se vendieron:
+    #:     [{"grupo": "Acompañamiento", "opcion": "Papa criolla",
+    #:       "precio_extra": "2000.00"}]
+    #: `precio_unitario` YA incluye la suma de los `precio_extra`: es lo que se
+    #: cobró por unidad. Así `calcular_subtotal`, la factura y la analítica
+    #: siguen igual sin saber que existen las opciones, y esta lista es solo el
+    #: desglose de por qué la unidad costó eso.
+    opciones = models.JSONField(default=list, blank=True, db_default=[])
 
     class Meta:
         db_table = "ui_detallepedido"

@@ -7,7 +7,16 @@ from rest_framework import serializers
 from apps.tenancy.fields import ClaveDelNegocio
 
 from . import cantidades
-from .models import Categoria, HistorialPrecio, PresentacionProducto, Producto, UnidadMedida
+from .models import (
+    Categoria,
+    GrupoOpciones,
+    HistorialPrecio,
+    Opcion,
+    PresentacionProducto,
+    Producto,
+    ProductoGrupoOpciones,
+    UnidadMedida,
+)
 
 
 class CategoriaSerializer(serializers.ModelSerializer):
@@ -177,6 +186,9 @@ class ProductoSerializer(serializers.ModelSerializer):
     disponible = serializers.DecimalField(
         max_digits=14, decimal_places=3, read_only=True, required=False
     )
+    #: Los grupos de opciones que ofrece, con sus opciones activas. La tienda
+    #: los pinta como «elige uno» / «hasta tres»; el panel, como chips.
+    grupos_opciones = serializers.SerializerMethodField()
 
     class Meta:
         model = Producto
@@ -206,6 +218,28 @@ class ProductoSerializer(serializers.ModelSerializer):
             "imagen_alt",
             "palabra_clave",
             "disponible",
+            "etiquetas",
+            "ingredientes",
+            "alergenos",
+            "destacado",
+            "grupos_opciones",
+        ]
+
+    def get_grupos_opciones(self, obj):
+        enlaces = [e for e in obj.grupos_opciones.all() if e.grupo.activo]
+        return [
+            {
+                "id": e.grupo.id,
+                "nombre": e.grupo.nombre,
+                "minimo": e.grupo.minimo,
+                "maximo": e.grupo.maximo,
+                "opciones": [
+                    {"id": o.id, "nombre": o.nombre, "precio_extra": str(o.precio_extra)}
+                    for o in e.grupo.opciones.all()
+                    if o.activo
+                ],
+            }
+            for e in enlaces
         ]
 
     def get_imagen_url(self, obj):
@@ -527,6 +561,20 @@ class ProductoWriteSerializer(serializers.ModelSerializer):
     """
 
     presentaciones = PresentacionWriteSerializer(many=True, required=False)
+    #: Los ids de los grupos que ofrece, en el orden en que se muestran. Se
+    #: reemplaza entero: el editor manda la lista como queda.
+    grupos_opciones = serializers.ListField(
+        child=ClaveDelNegocio(GrupoOpciones), required=False, max_length=20
+    )
+    etiquetas = serializers.ListField(
+        child=serializers.ChoiceField(choices=Producto.ETIQUETAS), required=False
+    )
+    ingredientes = serializers.ListField(
+        child=serializers.CharField(max_length=60, allow_blank=True), required=False, max_length=40
+    )
+    alergenos = serializers.ListField(
+        child=serializers.CharField(max_length=60, allow_blank=True), required=False, max_length=20
+    )
 
     class Meta:
         model = Producto
@@ -545,8 +593,47 @@ class ProductoWriteSerializer(serializers.ModelSerializer):
             "seo_descripcion",
             "imagen_alt",
             "palabra_clave",
+            "etiquetas",
+            "ingredientes",
+            "alergenos",
+            "destacado",
+            "grupos_opciones",
             "presentaciones",
         ]
+
+    @staticmethod
+    def _lista_limpia(valores):
+        """Sin espacios sobrantes, sin vacíos y sin repetidos (sin mirar mayúsculas)."""
+        vistos, limpia = set(), []
+        for valor in valores:
+            texto = normalizar_nombre(valor)
+            if texto and texto.casefold() not in vistos:
+                vistos.add(texto.casefold())
+                limpia.append(texto)
+        return limpia
+
+    def validate_etiquetas(self, valor):
+        return list(dict.fromkeys(valor))
+
+    def validate_ingredientes(self, valor):
+        return self._lista_limpia(valor)
+
+    def validate_alergenos(self, valor):
+        return self._lista_limpia(valor)
+
+    def validate_grupos_opciones(self, valor):
+        if len({g.pk for g in valor}) != len(valor):
+            raise serializers.ValidationError("Un grupo aparece dos veces.")
+        return valor
+
+    def _sync_grupos(self, producto, grupos):
+        if grupos is None:
+            return
+        producto.grupos_opciones.all().delete()
+        ProductoGrupoOpciones.objects.bulk_create(
+            ProductoGrupoOpciones(producto=producto, grupo=g, orden=i, tenant_id=producto.tenant_id)
+            for i, g in enumerate(grupos)
+        )
 
     def validate(self, attrs):
         presentaciones = attrs.get("presentaciones")
@@ -663,9 +750,11 @@ class ProductoWriteSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         presentaciones = validated_data.pop("presentaciones", [])
+        grupos = validated_data.pop("grupos_opciones", None)
         self._aplicar_perfil(validated_data)
         producto = Producto.objects.create(**validated_data)
         self._sync_presentaciones(producto, presentaciones)
+        self._sync_grupos(producto, grupos)
         return producto
 
     def _aplicar_perfil(self, datos):
@@ -695,11 +784,13 @@ class ProductoWriteSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         presentaciones = validated_data.pop("presentaciones", None)
+        grupos = validated_data.pop("grupos_opciones", None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
         if presentaciones is not None:
             self._sync_presentaciones(instance, presentaciones)
+        self._sync_grupos(instance, grupos)
         return instance
 
     def to_representation(self, instance):
@@ -758,3 +849,114 @@ class HistorialPrecioSerializer(serializers.ModelSerializer):
             "usuario_rol",
             "fecha_cambio",
         ]
+
+
+# ==========================================================================
+# GRUPOS DE OPCIONES
+# ==========================================================================
+class OpcionSerializer(serializers.ModelSerializer):
+    #: Presente = editar esa opción; ausente = crear una nueva.
+    id = serializers.IntegerField(required=False)
+
+    class Meta:
+        model = Opcion
+        fields = ["id", "nombre", "precio_extra", "activo", "orden"]
+        read_only_fields = ["orden"]
+
+    def validate_nombre(self, valor):
+        valor = normalizar_nombre(valor)
+        if not valor:
+            raise serializers.ValidationError("Escribe el nombre de la opción.")
+        return valor
+
+    def validate_precio_extra(self, valor):
+        if valor < 0:
+            raise serializers.ValidationError("El precio extra no puede ser negativo.")
+        return valor
+
+
+class GrupoOpcionesSerializer(serializers.ModelSerializer):
+    """
+    Un grupo con sus opciones, que se editan juntas.
+
+    Las opciones que dejan de venir no se borran: se desactivan. Un pedido de
+    ayer que se llevó «papa criolla» tiene que poder seguir diciéndolo, igual
+    que con las presentaciones.
+    """
+
+    opciones = OpcionSerializer(many=True, required=False)
+    num_productos = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GrupoOpciones
+        fields = ["id", "nombre", "minimo", "maximo", "orden", "activo", "opciones", "num_productos"]
+
+    def get_num_productos(self, obj):
+        return obj.productos.count()
+
+    def to_representation(self, instance):
+        datos = super().to_representation(instance)
+        # Al panel se le muestran solo las activas; las desactivadas existen
+        # para la historia, no para editarse.
+        datos["opciones"] = [o for o in datos["opciones"] if o["activo"]]
+        return datos
+
+    def validate_nombre(self, valor):
+        valor = normalizar_nombre(valor)
+        if not valor:
+            raise serializers.ValidationError("Escribe el nombre del grupo.")
+        return valor
+
+    def validate(self, attrs):
+        minimo = attrs.get("minimo", getattr(self.instance, "minimo", 0))
+        maximo = attrs.get("maximo", getattr(self.instance, "maximo", 1))
+        if maximo < 1:
+            raise serializers.ValidationError({"maximo": "Debe dejar elegir al menos una opción."})
+        if minimo > maximo:
+            raise serializers.ValidationError(
+                {"minimo": "No puede exigir más opciones de las que deja elegir."}
+            )
+        opciones = attrs.get("opciones")
+        if opciones is not None:
+            activas = [o for o in opciones if o.get("activo", True)]
+            if len(activas) < minimo:
+                raise serializers.ValidationError(
+                    {"opciones": f"Un grupo que exige {minimo} necesita al menos {minimo} opciones."}
+                )
+            nombres = [o["nombre"].casefold() for o in activas]
+            if len(set(nombres)) != len(nombres):
+                raise serializers.ValidationError({"opciones": "Hay dos opciones con el mismo nombre."})
+        return attrs
+
+    def _sync_opciones(self, grupo, opciones):
+        if opciones is None:
+            return
+        existentes = {o.id: o for o in grupo.opciones.all()}
+        conservadas = []
+        for orden, datos in enumerate(opciones):
+            datos = {**datos, "orden": orden}
+            opcion = existentes.get(datos.pop("id", None))
+            if opcion is None:
+                opcion = Opcion.objects.create(grupo=grupo, **datos)
+            else:
+                for campo, valor in datos.items():
+                    setattr(opcion, campo, valor)
+                opcion.save()
+            conservadas.append(opcion.id)
+        grupo.opciones.exclude(id__in=conservadas).update(activo=False)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        opciones = validated_data.pop("opciones", [])
+        grupo = GrupoOpciones.objects.create(**validated_data)
+        self._sync_opciones(grupo, opciones)
+        return grupo
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        opciones = validated_data.pop("opciones", None)
+        for campo, valor in validated_data.items():
+            setattr(instance, campo, valor)
+        instance.save()
+        self._sync_opciones(instance, opciones)
+        return instance

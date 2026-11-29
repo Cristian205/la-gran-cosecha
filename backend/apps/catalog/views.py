@@ -14,10 +14,20 @@ from apps.inventory.operaciones import anotacion_disponible
 from apps.tenancy.viewsets import TenantScopedMixin
 
 from .filters import ProductoFilter
-from .models import Categoria, HistorialPrecio, PresentacionProducto, Producto, UnidadMedida
+from .models import (
+    Categoria,
+    GrupoOpciones,
+    HistorialPrecio,
+    Opcion,
+    PresentacionProducto,
+    Producto,
+    ProductoGrupoOpciones,
+    UnidadMedida,
+)
 from .serializers import (
     ActualizarPreciosSerializer,
     CategoriaSerializer,
+    GrupoOpcionesSerializer,
     HistorialPrecioSerializer,
     PresentacionGestionSerializer,
     PresentacionProductoSerializer,
@@ -133,7 +143,18 @@ class ProductoViewSet(TenantScopedMixin, viewsets.ModelViewSet):
                 Prefetch(
                     "presentaciones",
                     queryset=PresentacionProducto.objects.select_related("unidad_venta"),
-                )
+                ),
+                Prefetch(
+                    "grupos_opciones",
+                    queryset=ProductoGrupoOpciones.objects.select_related("grupo")
+                    .prefetch_related(
+                        Prefetch(
+                            "grupo__opciones",
+                            queryset=Opcion.objects.order_by("orden", "nombre"),
+                        )
+                    )
+                    .order_by("orden"),
+                ),
             )
             .annotate(
                 precio_desde=Min(
@@ -644,3 +665,50 @@ class PresentacionProductoViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         presentacion.estado_presentacion = False
         presentacion.save(update_fields=["estado_presentacion"])
         return Response({"ok": True}, status=status.HTTP_200_OK)
+
+
+class GrupoOpcionesViewSet(TenantScopedMixin, viewsets.ModelViewSet):
+    """
+    Grupos de opciones: «Acompañamiento», «Adicionales», «Término».
+
+    Solo para el panel. La tienda no los lista sueltos: los recibe dentro de
+    cada producto, que es donde tienen sentido.
+
+    Borrar un grupo que algún producto ofrece se rechaza con 409: dejaría a
+    ese producto sin una elección que quizá era obligatoria. Se desactiva.
+    """
+
+    modelo = GrupoOpciones
+    serializer_class = GrupoOpcionesSerializer
+    pagination_class = None
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve"):
+            return [EsStaff()]
+        return [requiere_permiso("catalog.change_producto")()]
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .prefetch_related(
+                Prefetch("opciones", queryset=Opcion.objects.order_by("orden", "nombre"))
+            )
+            .order_by("orden", "nombre")
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        grupo = self.get_object()
+        if grupo.productos.exists():
+            return Response(
+                {
+                    "detail": (
+                        "Este grupo lo ofrecen productos del catálogo. "
+                        "Desactívalo en vez de borrarlo."
+                    ),
+                    "codigo": "GRUPO_EN_USO",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        grupo.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

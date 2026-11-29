@@ -64,6 +64,11 @@ LOCAL_APPS = [
     "apps.notifications",
     "apps.mensajeria",
     "apps.media",
+    # Restaurantes (ver docs/restaurantes). Van al final: dependen de los de
+    # arriba y ninguno de los de arriba depende de ellos.
+    "apps.menus",
+    "apps.servicio_qr",
+    "apps.preparacion",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

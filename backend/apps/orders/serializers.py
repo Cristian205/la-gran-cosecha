@@ -654,7 +654,7 @@ class RegistrarPedidoSerializer(serializers.Serializer):
     #: Solo para este pedido; la dirección guardada del cliente no cambia.
     direccion_entrega = serializers.CharField(required=False, allow_blank=True, default="")
     #: Por dónde llegó: teléfono, WhatsApp o mostrador.
-    canal = serializers.ChoiceField(choices=Pedido.CANALES, required=False, allow_blank=True, default="")
+    canal = serializers.ChoiceField(choices=Pedido.CANALES_DEL_PANEL, required=False, allow_blank=True, default="")
 
     def validate(self, attrs):
         if not attrs.get("items") and not attrs.get("personalizados"):

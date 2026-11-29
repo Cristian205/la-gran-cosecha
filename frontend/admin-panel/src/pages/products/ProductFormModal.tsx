@@ -20,6 +20,7 @@ import type { Categoria, Producto, UnidadMedida } from "../../types";
 import { extraerMensajeError, tienePermiso } from "../../utils";
 import { PresentacionesComerciales } from "./PresentacionesComerciales";
 import { SeoProducto, type ValoresSeo } from "./SeoProducto";
+import { FichaPlato, type ValoresFicha } from "./FichaPlato";
 import "./producto-modal.css";
 import {
   aAnidada,
@@ -69,6 +70,9 @@ export function ProductFormModal({
   const esEdicion = producto !== null;
   const { usuario } = useAuth();
   const puedeEditarPresentaciones = !esEdicion || tienePermiso(usuario, "catalog.change_producto");
+  // La ficha de plato es del módulo Menús: se decide por lo contratado, no
+  // por el sector. Sin el módulo no se pinta ni se envía.
+  const conFichaPlato = tienePermiso(usuario, "menus.view_menu");
 
   const [nombre, setNombre] = useState(producto?.nombre_producto ?? "");
   const [categoria, setCategoria] = useState<number | "">(producto?.categoria ?? "");
@@ -84,6 +88,13 @@ export function ProductFormModal({
     palabra_clave: producto?.palabra_clave ?? "",
   });
   const [imagen, setImagen] = useState<File | null>(null);
+  const [ficha, setFicha] = useState<ValoresFicha>({
+    etiquetas: producto?.etiquetas ?? [],
+    ingredientes: producto?.ingredientes ?? [],
+    alergenos: producto?.alergenos ?? [],
+    destacado: producto?.destacado ?? false,
+    grupos: (producto?.grupos_opciones ?? []).map((g) => g.id),
+  });
 
   const [unidadesLocales, setUnidadesLocales] = useState(unidades);
   const [presentaciones, setPresentaciones] = useState<BorradorPresentacion[]>([]);
@@ -115,8 +126,8 @@ export function ProductFormModal({
   useEffect(cargarPresentaciones, [producto?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const datosProducto = useMemo(
-    () => JSON.stringify([nombre.trim(), categoria, unidadBase, estado, controlaStock, codigoBarras.trim(), descripcion.trim(), imagen?.name, seo]),
-    [nombre, categoria, unidadBase, estado, controlaStock, codigoBarras, descripcion, imagen, seo]
+    () => JSON.stringify([nombre.trim(), categoria, unidadBase, estado, controlaStock, codigoBarras.trim(), descripcion.trim(), imagen?.name, seo, ficha]),
+    [nombre, categoria, unidadBase, estado, controlaStock, codigoBarras, descripcion, imagen, seo, ficha]
   );
   const datosIniciales = useRef(datosProducto);
   // Con producto existente las presentaciones se guardan al momento; con uno
@@ -194,6 +205,15 @@ export function ProductFormModal({
       seo_descripcion: seo.seo_descripcion.trim(),
       imagen_alt: seo.imagen_alt.trim(),
       palabra_clave: seo.palabra_clave.trim(),
+      ...(conFichaPlato
+        ? {
+            etiquetas: ficha.etiquetas,
+            ingredientes: ficha.ingredientes,
+            alergenos: ficha.alergenos,
+            destacado: ficha.destacado,
+            grupos_opciones: ficha.grupos,
+          }
+        : {}),
     };
 
     setGuardando(true);
@@ -550,6 +570,14 @@ export function ProductFormModal({
                   </p>
                 </div>
               </section>
+
+              {conFichaPlato && (
+                <FichaPlato
+                  valores={ficha}
+                  onCambiar={(cambios) => setFicha((prev) => ({ ...prev, ...cambios }))}
+                  puedeGestionarGrupos={tienePermiso(usuario, "catalog.change_producto")}
+                />
+              )}
             </div>
           </div>
         )}

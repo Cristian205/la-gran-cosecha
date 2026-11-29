@@ -26,7 +26,7 @@ from apps.tenancy.viewsets import ExigeNegocioMixin
 
 from .dispositivo import emitir_testigo, testigo_valido
 from .emails import enviar_aviso_password_cambiada, enviar_codigo_otp, enviar_codigo_restablecer
-from .permisos import CATALOGO_PERMISOS
+from .permisos import CATALOGO_PERMISOS, PLANTILLAS_DE_ROL, plantilla_de_rol
 from .serializers import (
     CambiarPasswordSerializer,
     CrearUsuarioSerializer,
@@ -45,7 +45,19 @@ Usuario = get_user_model()
 
 # El rol del panel se traduce a rol de pertenencia. GERENTE era el dueño de la
 # cuenta según la semántica anterior a la fase 3, y lo sigue siendo.
-ROL_A_PERTENENCIA = {"GERENTE": "OWNER", "ADMIN": "ADMIN", "ANALISTA": "STAFF"}
+ROL_A_PERTENENCIA = {
+    "GERENTE": "OWNER",
+    "ADMIN": "ADMIN",
+    "ANALISTA": "STAFF",
+    "COCINERO": "COCINA",
+}
+
+
+def _permisos_iniciales(rol_pertenencia: str) -> list:
+    """La plantilla del rol, limitada a lo que el catálogo activo ofrece."""
+    from .serializers import _codenames_activos  # noqa: PLC0415
+
+    return plantilla_de_rol(rol_pertenencia, disponibles=_codenames_activos())
 logger = logging.getLogger(__name__)
 
 MENSAJE_CUENTA_BLOQUEADA = (
@@ -559,10 +571,14 @@ class UsuarioViewSet(ExigeNegocioMixin, viewsets.ViewSet):
         # Sin pertenencia el usuario existiría pero no podría entrar a ningún
         # negocio: crear la cuenta y darla de alta en el negocio es una sola
         # operación desde el punto de vista de quien usa el panel.
+        rol_pertenencia = ROL_A_PERTENENCIA.get(data["rol"], "STAFF")
         Membership.objects.create(
             usuario=nuevo,
             tenant=request.tenant,
-            rol=ROL_A_PERTENENCIA.get(data["rol"], "STAFF"),
+            rol=rol_pertenencia,
+            # Un cocinero recién creado ya puede usar la pantalla de cocina,
+            # sin que alguien tenga que ir después a marcarle permisos.
+            permisos=_permisos_iniciales(rol_pertenencia),
         )
 
         return Response(
@@ -615,9 +631,20 @@ class UsuarioViewSet(ExigeNegocioMixin, viewsets.ViewSet):
         # acceso desde la fase 3 es la pertenencia. Sin esta sincronización,
         # cambiar el rol en la interfaz no cambiaría nada de verdad.
         if "rol_usuario" in datos:
-            Membership.objects.filter(usuario=usuario, tenant=request.tenant).update(
-                rol=ROL_A_PERTENENCIA.get(datos["rol_usuario"], "STAFF")
-            )
+            nuevo_rol = ROL_A_PERTENENCIA.get(datos["rol_usuario"], "STAFF")
+            pertenencia = Membership.objects.filter(
+                usuario=usuario, tenant=request.tenant
+            ).first()
+            if pertenencia is not None and pertenencia.rol != nuevo_rol:
+                cambios = {"rol": nuevo_rol}
+                # Si el rol de antes o el de ahora tienen plantilla, los
+                # permisos vuelven a la del rol nuevo. Sin esto, quien pasa de
+                # cocina a analista conservaría la pantalla de cocina, y quien
+                # pasa a cocina conservaría lo que tuviera de antes, que es
+                # justo lo que el rol de cocina existe para no dar.
+                if nuevo_rol in PLANTILLAS_DE_ROL or pertenencia.rol in PLANTILLAS_DE_ROL:
+                    cambios["permisos"] = _permisos_iniciales(nuevo_rol)
+                Membership.objects.filter(pk=pertenencia.pk).update(**cambios)
 
         return Response(UsuarioSerializer(usuario, context={"request": request}).data)
 

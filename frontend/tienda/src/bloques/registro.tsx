@@ -34,6 +34,9 @@ import { PaginaNoEncontrada } from "./PaginaNoEncontrada";
 import { Marquesina } from "./Marquesina";
 import { TextoLibre } from "./TextoLibre";
 import { Video } from "./Video";
+import { HorariosUbicacion } from "./HorariosUbicacion";
+import { MenuDelDia } from "./MenuDelDia";
+import { PlatosDestacados } from "./PlatosDestacados";
 import { BrandStory } from "./campanas/BrandStory";
 import { BusinessCampaign } from "./campanas/BusinessCampaign";
 import { EditorialCampaign } from "./campanas/EditorialCampaign";
@@ -128,6 +131,11 @@ const REGISTRO: Record<string, Bloque> = {
   video: Video as Bloque,
   "anuncios-carrusel": AnunciosCarrusel as Bloque,
   marquesina: Marquesina as Bloque,
+
+  // --- menús (módulo Menús): el de hoy, los destacados y dónde queda -------
+  "menu-del-dia": MenuDelDia as Bloque,
+  "platos-destacados": PlatosDestacados as Bloque,
+  "horarios-ubicacion": HorariosUbicacion as Bloque,
 
   // --- las campañas del Home: publicidad propia, no catalogo ------------------
   "hero-campana": HeroCampaign as Bloque,

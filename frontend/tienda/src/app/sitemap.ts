@@ -30,7 +30,7 @@ import type { Paginated, Producto } from "@/lib/tipos";
  * nadie le sirva encontrar en un buscador (y llevan `noindex`).
  */
 const RUTAS_LEGALES = ["/legal", ...POLITICAS.map((p) => `/${p.slug}`)];
-const RUTAS_FIJAS = new Set(["/", "/tienda", "/nosotros", "/contacto", ...RUTAS_LEGALES]);
+const RUTAS_FIJAS = new Set(["/", "/tienda", "/nosotros", "/contacto", "/menu-del-dia", ...RUTAS_LEGALES]);
 /** Rutas que nunca son páginas indexables, aunque el motor las publique. */
 const RUTAS_PRIVADAS = new Set(["/tienda/pedido", "/tienda/mis-pedidos", "/entrar"]);
 
@@ -63,7 +63,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!config) return [];
 
   const base = `https://${host}`;
-  const indice = await pedirAlBackend<IndiceSeo>("/storefront/indice-seo/").catch(() => null);
+  const [indice, menus] = await Promise.all([
+    pedirAlBackend<IndiceSeo>("/storefront/indice-seo/").catch(() => null),
+    // Solo para saber si este negocio publica menús: sin el módulo el backend
+    // responde 404 (null) y `/menu-del-dia` tampoco existe para él.
+    pedirAlBackend<unknown>("/menus/publico/hoy/").catch(() => null),
+  ]);
 
   if (!indice) return sitemapDeRespaldo(base);
 
@@ -77,6 +82,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entrada(`${base}/tienda`, masReciente(fechaDe("/tienda"), ultimoProducto)),
     entrada(`${base}/nosotros`, fechaDe("/nosotros")),
     entrada(`${base}/contacto`, fechaDe("/contacto")),
+    // El menú cambia cada día: sin `lastmod`, que sería una fecha inventada.
+    ...(menus ? [entrada(`${base}/menu-del-dia`)] : []),
     ...RUTAS_LEGALES.map((ruta) => entrada(`${base}${ruta}`)),
   ];
 

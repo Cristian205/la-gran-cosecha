@@ -155,6 +155,40 @@ export interface Producto {
   presentaciones: Presentacion[];
   num_presentaciones?: number;
   num_presentaciones_inactivas?: number;
+  /** Ficha descriptiva (ver `catalog.Producto.ETIQUETAS`). Vacías por defecto. */
+  etiquetas?: EtiquetaProducto[];
+  ingredientes?: string[];
+  alergenos?: string[];
+  destacado?: boolean;
+  /** Los grupos que ofrece, en orden, con sus opciones activas. */
+  grupos_opciones?: GrupoOpcionesDeProducto[];
+}
+
+/** Lista cerrada: la misma que `catalog.Producto.ETIQUETAS`. «Más vendido» no
+ *  está porque se calcula con las ventas, no se marca a mano. */
+export type EtiquetaProducto = "recomendado" | "nuevo" | "picante" | "vegetariano" | "vegano" | "sin_gluten";
+
+export interface OpcionDeGrupo {
+  id?: number;
+  nombre: string;
+  precio_extra: string;
+  activo?: boolean;
+}
+
+/** Un grupo de opciones tal como viene dentro de un producto. */
+export interface GrupoOpcionesDeProducto {
+  id: number;
+  nombre: string;
+  minimo: number;
+  maximo: number;
+  opciones: OpcionDeGrupo[];
+}
+
+/** Un grupo de opciones tal como lo administra el panel. */
+export interface GrupoOpciones extends GrupoOpcionesDeProducto {
+  orden: number;
+  activo: boolean;
+  num_productos: number;
 }
 
 /**

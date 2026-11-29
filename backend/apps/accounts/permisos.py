@@ -74,6 +74,61 @@ CATALOGO_PERMISOS = [
             {"codename": "logistica.change_furgon", "etiqueta": "Administrar furgones y canastillas"},
         ],
     },
+    # --- Restaurantes -----------------------------------------------------
+    # El nombre de cada módulo es, letra por letra, el de su `billing.Producto`
+    # (ver `billing/0016`): `billing.0002` siembra los permisos desde ESTA
+    # lista y `0004` deriva un producto por cada nombre distinto. Si no
+    # coincidieran habría dos productos para lo mismo.
+    {
+        "modulo": "Menús",
+        "permisos": [
+            {"codename": "menus.view_menu", "etiqueta": "Ver los menús"},
+            {
+                "codename": "menus.change_menu",
+                "etiqueta": "Armar, publicar y pausar menús",
+            },
+            {
+                "codename": "menus.agotar_item",
+                "etiqueta": "Marcar platos agotados o repuestos",
+            },
+        ],
+    },
+    {
+        "modulo": "Mesas y QR",
+        "permisos": [
+            {
+                "codename": "servicio_qr.view_sesionmesa",
+                "etiqueta": "Ver el estado de las mesas y su historial",
+            },
+            {
+                "codename": "servicio_qr.change_sesionmesa",
+                "etiqueta": "Cerrar mesas",
+            },
+            {
+                "codename": "servicio_qr.change_puntoqr",
+                "etiqueta": "Generar, imprimir y rotar los QR de las mesas",
+            },
+        ],
+    },
+    {
+        "modulo": "Cocina",
+        "permisos": [
+            {"codename": "preparacion.view_comanda", "etiqueta": "Ver la pantalla de cocina"},
+            {
+                "codename": "preparacion.change_comanda",
+                "etiqueta": "Aceptar, preparar y marcar listas las comandas",
+            },
+            {
+                "codename": "preparacion.entregar_comanda",
+                "etiqueta": "Marcar comandas como entregadas",
+            },
+            {"codename": "preparacion.cancelar_comanda", "etiqueta": "Cancelar comandas"},
+            {
+                "codename": "preparacion.change_estacion",
+                "etiqueta": "Administrar las estaciones de preparación",
+            },
+        ],
+    },
     {
         "modulo": "Clientes",
         "permisos": [
@@ -102,3 +157,41 @@ CATALOGO_PERMISOS = [
 TODOS_LOS_CODENAMES = {
     p["codename"] for modulo in CATALOGO_PERMISOS for p in modulo["permisos"]
 }
+
+
+# ==========================================================================
+# PLANTILLAS DE ROL
+# ==========================================================================
+#: Los permisos con los que NACE una pertenencia de cada rol. Después se
+#: ajustan persona a persona desde el panel, como siempre.
+#:
+#: El rol NOMBRA y el permiso DECIDE: ninguna vista pregunta
+#: `rol == "COCINA"`; preguntan `tiene_permiso(...)`, y esto es solo el punto
+#: de partida. Por eso añadir «Mesero» o «Cajero» el día que un negocio lo
+#: pida será una entrada en este diccionario y un rol en `Membership.ROLES`, y
+#: no una rama de código.
+#:
+#: Los roles con acceso total no tienen plantilla: no la necesitan.
+PLANTILLAS_DE_ROL = {
+    "COCINA": [
+        "preparacion.view_comanda",
+        "preparacion.change_comanda",
+        # Quien ve que se acabó el ajiaco es la cocina. Sin esto tendría que ir
+        # a buscar a alguien del salón para que dejara de venderse.
+        "menus.agotar_item",
+    ],
+}
+
+
+def plantilla_de_rol(rol: str, disponibles=None) -> list:
+    """
+    Los permisos iniciales de un rol, ordenados.
+
+    `disponibles`, si se pasa, es el catálogo activo (`PermisoDisponible`):
+    se descarta lo que no esté en él, para no conceder un codename que el
+    panel ni siquiera sabe mostrar.
+    """
+    permisos = PLANTILLAS_DE_ROL.get(rol, [])
+    if disponibles is not None:
+        permisos = [p for p in permisos if p in disponibles]
+    return sorted(set(permisos))

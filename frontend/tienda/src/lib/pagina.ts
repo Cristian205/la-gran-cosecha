@@ -71,6 +71,11 @@ export const RESUELVE_EN_SERVIDOR: Record<string, string> = {
   // hidratar), así que un rastreador —o alguien con conexión lenta— veía el
   // salto del resto de la página directamente a la siguiente sección.
   "por-que-elegirnos": "/content/beneficios/",
+  // El menú de hoy y los destacados se ven en el HTML: es lo que posiciona
+  // «almuerzo cerca de mí». Si el negocio no tiene menús, el backend responde
+  // 404 y el bloque recibe `null`, que es «no pintes nada».
+  "menu-del-dia": "/menus/publico/hoy/",
+  "platos-destacados": "/catalog/products/?destacado=true&page_size=12",
 };
 
 /**

@@ -71,6 +71,64 @@ export interface Producto {
    *  ventas y no del relleno de un negocio sin historial. Es lo único que
    *  autoriza a llamarlo "Más pedido". */
   por_ventas?: boolean;
+  /** Ficha del plato (módulo Menús). Vacías en los negocios que no la usan. */
+  etiquetas?: EtiquetaProducto[];
+  ingredientes?: string[];
+  alergenos?: string[];
+  destacado?: boolean;
+  grupos_opciones?: GrupoOpciones[];
+}
+
+/** La misma lista cerrada que `catalog.Producto.ETIQUETAS`. */
+export type EtiquetaProducto = "recomendado" | "nuevo" | "picante" | "vegetariano" | "vegano" | "sin_gluten";
+
+export interface GrupoOpciones {
+  id: number;
+  nombre: string;
+  minimo: number;
+  maximo: number;
+  opciones: { id: number; nombre: string; precio_extra: string }[];
+}
+
+/** Un plato dentro de un menú, tal como lo da `/menus/publico/hoy/`. */
+export interface ItemMenu {
+  id: number;
+  producto_id: number;
+  nombre: string;
+  slug: string;
+  presentacion: string;
+  descripcion: string;
+  imagen_url: string | null;
+  imagen_alt: string;
+  etiquetas: EtiquetaProducto[];
+  ingredientes: string[];
+  alergenos: string[];
+  destacado: boolean;
+  categoria: string;
+  precio: string;
+  precio_catalogo: string;
+  /** Cuántas porciones quedan; null = sin límite. */
+  disponibles: number | null;
+  disponible: boolean;
+  grupos_opciones: GrupoOpciones[];
+}
+
+/** ABIERTO se puede pedir; los otros tres solo se muestran. */
+export type EstadoMenu = "ABIERTO" | "PAUSADO" | "PROXIMO" | "CERRADO";
+
+export interface MenuPublico {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  imagen_url: string | null;
+  tipo: "DIARIO" | "RECURRENTE";
+  fecha: string | null;
+  /** "12:00:00" */
+  hora_inicio: string;
+  hora_fin: string;
+  estado_publico: EstadoMenu;
+  se_puede_pedir: boolean;
+  items: ItemMenu[];
 }
 
 export interface Paginated<T> {
