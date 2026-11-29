@@ -1,0 +1,152 @@
+/* ==========================================================================
+   Menús: el menú de hoy, los platos destacados y el horario.
+
+   Solo tokens del tema (--marca-*, --tinta, --superficie, --borde, --radio,
+   --sombra): cada negocio los ve con sus colores sin tocar esta hoja.
+   ========================================================================== */
+
+/* ---------- El menú de hoy ---------- */
+.menus-de-hoy { display: flex; flex-direction: column; gap: 2.25rem; }
+
+.menu-hoy-cabecera {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 1rem;
+  margin-bottom: 1rem;
+}
+.menu-hoy-nombre { margin: 0; font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); color: var(--tinta); }
+.menu-hoy-franja { margin: .15rem 0 0; font-size: .88rem; color: color-mix(in srgb, var(--tinta) 62%, transparent); }
+.menu-hoy-descripcion { margin: -.4rem 0 1rem; max-width: 62ch; color: color-mix(in srgb, var(--tinta) 75%, transparent); }
+
+.menu-hoy-estado {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .32rem .8rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--tinta) 6%, var(--superficie)); font-size: .8rem; font-weight: 600;
+  color: color-mix(in srgb, var(--tinta) 70%, transparent);
+}
+.menu-hoy-punto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.menu-hoy-estado--abierto { background: var(--marca-100); color: var(--marca-700); }
+.menu-hoy-estado--abierto .menu-hoy-punto { box-shadow: 0 0 0 4px color-mix(in srgb, var(--marca-400) 30%, transparent); }
+.menu-hoy-estado--pausado { background: #fff4db; color: #8a5a00; }
+.menu-hoy--cerrado .menu-hoy-platos { opacity: .55; }
+
+.menu-hoy-platos {
+  display: grid; gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+}
+
+.bloque-menu-dia-pie { margin: 1.5rem 0 0; text-align: center; }
+.menu-vacio {
+  margin: 0; padding: 1.5rem; border: 1px dashed var(--borde); border-radius: var(--radio);
+  text-align: center; color: color-mix(in srgb, var(--tinta) 70%, transparent);
+}
+
+/* ---------- Tarjeta del plato ---------- */
+.plato {
+  overflow: hidden; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie);
+  box-shadow: var(--sombra); transition: transform .2s cubic-bezier(.22, 1, .36, 1), box-shadow .2s ease-out;
+}
+.plato:hover { transform: translateY(-3px); box-shadow: var(--sombra-lg); }
+.plato-enlace { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }
+.plato-enlace:focus-visible { outline: 3px solid var(--marca-400); outline-offset: -3px; border-radius: var(--radio); }
+
+.plato-foto { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--marca-100); }
+.plato-foto img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
+.plato:hover .plato-foto img { transform: scale(1.04); }
+.plato-foto-vacia {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  font-size: 2.5rem; font-weight: 700; color: var(--marca-700); opacity: .5;
+}
+.plato-sello {
+  position: absolute; top: .7rem; left: .7rem; padding: .25rem .65rem; border-radius: 999px;
+  background: var(--tinta); font-size: .75rem; font-weight: 700; color: var(--superficie);
+}
+.plato-sello--pocas { background: #b45309; color: #fff; }
+.plato--agotado .plato-foto img { filter: grayscale(1); opacity: .6; }
+.plato--agotado .plato-precio { opacity: .6; }
+
+.plato-cuerpo { display: flex; flex: 1; flex-direction: column; gap: .35rem; padding: .9rem 1rem 1rem; }
+.plato-etiquetas { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.plato-etiqueta {
+  padding: .12rem .5rem; border-radius: 999px; background: var(--marca-100);
+  font-size: .7rem; font-weight: 700; color: var(--marca-700);
+}
+.plato-etiqueta--picante { background: #fde7e4; color: #b42318; }
+.plato-nombre { margin: 0; font-size: 1.02rem; line-height: 1.3; color: var(--tinta); }
+.plato-descripcion {
+  display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-size: .86rem; line-height: 1.45; color: color-mix(in srgb, var(--tinta) 68%, transparent);
+}
+.plato-alergenos { margin: 0; font-size: .76rem; color: color-mix(in srgb, var(--tinta) 65%, transparent); }
+.plato-alergenos span { font-weight: 700; }
+.plato-precio { display: flex; align-items: baseline; gap: .5rem; margin: auto 0 0; padding-top: .35rem; }
+.plato-precio strong { font-size: 1.12rem; color: var(--tinta); }
+.plato-precio s { font-size: .85rem; color: color-mix(in srgb, var(--tinta) 50%, transparent); }
+
+/* ---------- Platos destacados ----------
+   A propósito NO es una rejilla de tarjetas: foto a sangre, texto encima. */
+.destacados { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 15rem; }
+.destacados--1 { grid-template-columns: 1fr; grid-auto-rows: 22rem; }
+.destacados--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 20rem; }
+.destacado {
+  position: relative; display: block; overflow: hidden; border-radius: var(--radio-lg);
+  color: #fff; text-decoration: none; isolation: isolate; box-shadow: var(--sombra);
+}
+.destacado--principal { grid-column: span 2; grid-row: span 2; }
+.destacados--1 .destacado--principal, .destacados--2 .destacado--principal { grid-column: auto; grid-row: auto; }
+.destacado img {
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover;
+  transition: transform .6s cubic-bezier(.22, 1, .36, 1);
+}
+.destacado:hover img { transform: scale(1.05); }
+.destacado:focus-visible { outline: 3px solid var(--marca-400); outline-offset: 3px; }
+.destacado-velo { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 35%, rgba(0, 0, 0, .78)); }
+.destacado-texto {
+  position: absolute; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; gap: .3rem; padding: 1.1rem 1.25rem;
+}
+.destacado-etiqueta {
+  align-self: flex-start; padding: .15rem .6rem; border-radius: 999px; background: rgba(255, 255, 255, .92);
+  font-size: .72rem; font-weight: 700; color: var(--tinta);
+}
+.destacado-nombre { font-size: 1.15rem; font-weight: 700; line-height: 1.2; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
+.destacado--principal .destacado-nombre { font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem); }
+.destacado-descripcion { max-width: 46ch; font-size: .92rem; line-height: 1.45; opacity: .92; }
+.destacado-precio { font-size: 1rem; font-weight: 700; }
+
+@media (max-width: 780px) {
+  .destacados, .destacados--2 { grid-template-columns: 1fr; grid-auto-rows: 16rem; }
+  .destacado--principal { grid-column: auto; grid-row: auto; }
+}
+
+/* ---------- Horario y ubicación ---------- */
+.horarios { display: grid; gap: 1.25rem; }
+.horarios--con-mapa { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: stretch; }
+.horarios-datos {
+  display: flex; flex-direction: column; gap: 1.4rem; padding: 1.4rem; border: 1px solid var(--borde);
+  border-radius: var(--radio); background: var(--superficie);
+}
+.horarios-rotulo {
+  display: flex; align-items: center; gap: .45rem; margin: 0 0 .6rem;
+  font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--marca-700);
+}
+.horarios-lista { display: flex; flex-direction: column; gap: .45rem; margin: 0; }
+.horarios-lista div { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .45rem; border-bottom: 1px solid var(--borde); }
+.horarios-lista div:last-child { padding-bottom: 0; border-bottom: 0; }
+.horarios-lista dt { font-weight: 600; color: var(--tinta); }
+.horarios-lista dd { margin: 0; text-align: right; color: color-mix(in srgb, var(--tinta) 72%, transparent); }
+.horarios-direccion { display: flex; flex-direction: column; gap: .2rem; font-style: normal; color: var(--tinta); }
+.horarios-direccion span { font-size: .88rem; color: color-mix(in srgb, var(--tinta) 65%, transparent); }
+.horarios-boton { display: inline-flex; align-items: center; gap: .45rem; margin-top: .9rem; }
+.horarios-mapa { width: 100%; min-height: 18rem; border: 0; border-radius: var(--radio); background: var(--marca-100); }
+
+@media (max-width: 780px) {
+  .horarios--con-mapa { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plato, .plato-foto img, .destacado img { transition: none; }
+  .plato:hover, .plato:hover .plato-foto img, .destacado:hover img { transform: none; }
+}
+
+/* ---------- Página /menu-del-dia ---------- */
+.pagina-menu { padding-top: 1.5rem; }
+.pagina-menu-cabecera { margin-bottom: 1.75rem; }
+.pagina-menu-cabecera h1 { margin: 0 0 .35rem; font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem); color: var(--tinta); }
+.pagina-menu-cabecera p { margin: 0; color: color-mix(in srgb, var(--tinta) 68%, transparent); }

@@ -19,6 +19,7 @@ import "./nosotros.css";
 import "./contacto.css";
 import "./legal.css";
 import "./arranque.css";
+import "./menus.css";
 import { PantallaArranque, SCRIPT_DECIDIR_ARRANQUE } from "@/componentes/PantallaArranque";
 
 /**

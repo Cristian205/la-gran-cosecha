@@ -86,6 +86,10 @@ def ruta_producto(instancia, nombre):
     return ruta_en(instancia, nombre, "productos")
 
 
+def ruta_menu(instancia, nombre):
+    return ruta_en(instancia, nombre, "menus")
+
+
 def ruta_presentacion(instancia, nombre):
     """La foto de una presentación concreta (el bulto, la caja, la libra)."""
     return ruta_en(instancia, nombre, "productos/presentaciones")

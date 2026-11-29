@@ -137,6 +137,10 @@ class Membership(models.Model):
         ("MANAGER", "Gerente"),
         ("SALES", "Ventas"),
         ("STAFF", "Personal"),
+        # Ve la pantalla de cocina y nada más. Sus permisos salen de
+        # `accounts.permisos.PLANTILLAS_DE_ROL`; el servidor nunca pregunta
+        # por el rol, pregunta por el permiso.
+        ("COCINA", "Cocina"),
     ]
 
     # Roles que no necesitan permisos explícitos: quien dirige el negocio no se

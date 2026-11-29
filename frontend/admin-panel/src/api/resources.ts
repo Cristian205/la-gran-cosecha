@@ -160,6 +160,13 @@ export interface ProductoPayload {
   seo_descripcion?: string;
   imagen_alt?: string;
   palabra_clave?: string;
+  /** Ficha del plato. Solo se manda cuando el negocio tiene Menús. */
+  etiquetas?: string[];
+  ingredientes?: string[];
+  alergenos?: string[];
+  destacado?: boolean;
+  /** Ids de los grupos de opciones, en el orden en que se muestran. */
+  grupos_opciones?: number[];
   /** Opcional: al editar un producto existente el panel ya no lo manda
    *  (cada presentación se guarda por su endpoint) y el servidor no las toca. */
   presentaciones?: PresentacionAnidada[];

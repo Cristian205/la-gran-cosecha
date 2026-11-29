@@ -28,10 +28,12 @@ class ProductoFilter(django_filters.FilterSet):
     # en el navegador y revalida al recargar (ver `cacheCatalogo.ts`). El
     # orden lo decide quien pide.
     ids = django_filters.CharFilter(method="filtrar_ids")
+    # «Platos destacados»: los que el negocio marcó para presentar aparte.
+    destacado = django_filters.BooleanFilter(field_name="destacado")
 
     class Meta:
         model = Producto
-        fields = ["categoria", "estado", "slug", "unidad", "ids"]
+        fields = ["categoria", "estado", "slug", "unidad", "ids", "destacado"]
 
     def filtrar_ids(self, queryset, name, value):
         ids = [int(x) for x in value.split(",") if x.strip().isdigit()][:MAX_IDS]

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.utils.text import slugify
@@ -171,6 +172,33 @@ class Producto(ModeloConTenant):
     #: de estado SEO del panel.
     palabra_clave = models.CharField(max_length=80, blank=True, default="")
 
+    # --- Ficha descriptiva -------------------------------------------------
+    # Ninguno de estos campos es «de restaurante»: una tienda de cosmética
+    # también declara ingredientes y alérgenos, y cualquier negocio destaca
+    # productos. Vacíos por defecto, así que los catálogos que ya existen no
+    # cambian.
+
+    #: Lista cerrada (ver `ETIQUETAS`), para que la tienda pinte cada una con
+    #: su estilo. «Más vendido» NO está aquí a propósito: sale de las ventas
+    #: (`orders/analitica.py`). Marcarlo a mano sería una afirmación que nadie
+    #: comprueba.
+    ETIQUETAS = (
+        ("recomendado", "Recomendado"),
+        ("nuevo", "Nuevo"),
+        ("picante", "Picante"),
+        ("vegetariano", "Vegetariano"),
+        ("vegano", "Vegano"),
+        ("sin_gluten", "Sin gluten"),
+    )
+    etiquetas = models.JSONField(default=list, blank=True, db_default=[])
+    #: ["arroz", "pollo", "papa criolla"]. Lista y no texto para poder
+    #: mostrarla como chips y buscar por ingrediente sin partir cadenas.
+    ingredientes = models.JSONField(default=list, blank=True, db_default=[])
+    alergenos = models.JSONField(default=list, blank=True, db_default=[])
+    #: Lo que la tienda presenta aparte, con un tratamiento visual propio
+    #: («Platos destacados»), y no como una tarjeta más de la rejilla.
+    destacado = models.BooleanField(default=False, db_default=False)
+
     categoria = models.ForeignKey(
         Categoria, on_delete=models.PROTECT, related_name="productos"
     )
@@ -213,6 +241,19 @@ class Producto(ModeloConTenant):
 
     def __str__(self):
         return f"{self.codigo_producto}-{self.nombre_producto}"
+
+    def clean(self):
+        super().clean()
+        validas = {codigo for codigo, _ in self.ETIQUETAS}
+        desconocidas = set(self.etiquetas or []) - validas
+        if desconocidas:
+            raise ValidationError(
+                {"etiquetas": f"Etiquetas desconocidas: {', '.join(sorted(desconocidas))}."}
+            )
+        for campo in ("ingredientes", "alergenos"):
+            valor = getattr(self, campo)
+            if not isinstance(valor, list) or not all(isinstance(v, str) for v in valor):
+                raise ValidationError({campo: "Debe ser una lista de textos."})
 
     def save(self, *args, **kwargs):
         """
@@ -400,3 +441,130 @@ class HistorialPrecio(ModeloConTenant):
 
     def __str__(self):
         return f"{self.presentacion} {self.precio_anterior} → {self.precio_nuevo}"
+
+
+# ==========================================================================
+# 6. OPCIONES DE UN PRODUCTO
+# ==========================================================================
+class GrupoOpciones(ModeloConTenant):
+    """
+    Una elección que acompaña al producto: «Acompañamiento», «Término de la
+    carne», «Adicionales».
+
+    Es genérico a propósito. A una pizzería le sirve para «Ingredientes extra»
+    y a una boutique para «Grabado». No hay nada de restaurante en el esquema,
+    igual que `reservations.Recurso` no se llama «Mesa».
+
+    `minimo` y `maximo` cubren los tres casos reales con dos números:
+
+        obligatorio, elige uno     minimo=1, maximo=1
+        opcional, elige uno        minimo=0, maximo=1
+        opcional, hasta tres       minimo=0, maximo=3
+
+    El grupo se define una vez y se reutiliza en varios productos: «Bebida del
+    almuerzo» es la misma en los seis platos que la incluyen.
+    """
+
+    nombre = models.CharField(max_length=80)
+    minimo = models.PositiveSmallIntegerField(default=0)
+    maximo = models.PositiveSmallIntegerField(default=1)
+    orden = models.PositiveIntegerField(default=0)
+    activo = models.BooleanField(default=True)
+
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "catalog_grupoopciones"
+        verbose_name = "Grupo de opciones"
+        verbose_name_plural = "Grupos de opciones"
+        ordering = ["orden", "nombre"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(maximo__gte=1),
+                name="catalog_grupo_maximo_al_menos_uno",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(maximo__gte=models.F("minimo")),
+                name="catalog_grupo_maximo_no_menor_que_minimo",
+            ),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def es_obligatorio(self) -> bool:
+        return self.minimo > 0
+
+
+class Opcion(ModeloConTenant):
+    """Una de las respuestas posibles de un grupo: «Papa criolla», «+ Aguacate»."""
+
+    grupo = models.ForeignKey(
+        GrupoOpciones, on_delete=models.CASCADE, related_name="opciones"
+    )
+    tenant_heredado_de = "grupo"
+
+    nombre = models.CharField(max_length=80)
+    precio_extra = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0"),
+        validators=[MinValueValidator(Decimal("0"))],
+    )
+    #: Cuando la opción consume algo que se lleva en inventario —una gaseosa
+    #: como adicional—. Vacío en la mayoría: «sin cebolla» no descuenta nada.
+    presentacion = models.ForeignKey(
+        PresentacionProducto,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="usada_como_opcion",
+    )
+    activo = models.BooleanField(default=True)
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "catalog_opcion"
+        verbose_name = "Opción"
+        verbose_name_plural = "Opciones"
+        ordering = ["orden", "nombre"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(precio_extra__gte=0),
+                name="catalog_opcion_precio_extra_no_negativo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.grupo} · {self.nombre}"
+
+
+class ProductoGrupoOpciones(ModeloConTenant):
+    """Qué grupos de opciones ofrece un producto, y en qué orden."""
+
+    producto = models.ForeignKey(
+        Producto, on_delete=models.CASCADE, related_name="grupos_opciones"
+    )
+    tenant_heredado_de = "producto"
+    # PROTECT: borrar un grupo que algún producto ofrece dejaría ese producto
+    # sin una elección obligatoria sin que nadie lo decidiera. Se desactiva.
+    grupo = models.ForeignKey(
+        GrupoOpciones, on_delete=models.PROTECT, related_name="productos"
+    )
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "catalog_productogrupoopciones"
+        verbose_name = "Grupo de opciones del producto"
+        verbose_name_plural = "Grupos de opciones del producto"
+        ordering = ["orden"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["producto", "grupo"], name="catalog_un_grupo_por_producto"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.producto} → {self.grupo}"

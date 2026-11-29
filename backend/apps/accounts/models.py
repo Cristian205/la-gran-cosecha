@@ -44,6 +44,7 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         ("ADMIN", "Administrador de Sede"),
         ("ANALISTA", "Analista de Inventario/Pedidos"),
         ("GERENTE", "Gerente General"),
+        ("COCINERO", "Cocinero"),
     ]
 
     uid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
