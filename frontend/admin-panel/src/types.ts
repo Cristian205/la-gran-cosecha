@@ -44,6 +44,8 @@ export interface Negocio {
   nombre: string;
   rol: string;
   activo: boolean;
+  /** La dirección de su tienda (dominio principal verificado), o null si no tiene. */
+  url_tienda?: string | null;
 }
 
 export interface PermisoItem {

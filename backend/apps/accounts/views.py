@@ -102,16 +102,33 @@ def _negocios_de(user):
     ]
 
 
-def _negocio_por_defecto(user, negocios=None):
+def _negocio_por_defecto(user, negocios=None, request=None):
     """
     Con cuál entra al iniciar sesión.
 
-    Si trabaja en varios, entra en el primero por orden alfabético y el panel le
-    ofrece cambiar. Elegir por él es mejor que pedirle que elija antes de ver
-    nada: la inmensa mayoría solo tiene uno.
+    Primero, el negocio DUEÑO de la dirección por la que se abrió el panel
+    (`panel-restaurante.crafteech.com` → el restaurante), si esta persona
+    trabaja en él. Cada negocio puede tener su propia entrada al panel, con su
+    marca, y entrar por ella tiene que llevar a ese negocio aunque la persona
+    también trabaje en otros.
+
+    Si no, el primero por orden alfabético, y el panel le ofrece cambiar.
+    Elegir por él es mejor que pedirle que elija antes de ver nada: la inmensa
+    mayoría solo tiene uno.
     """
     negocios = negocios if negocios is not None else _negocios_de(user)
-    return negocios[0] if negocios else None
+    if not negocios:
+        return None
+    if request is not None:
+        from apps.tenancy.middleware import tenant_del_panel  # noqa: PLC0415
+
+        origen = request.META.get("HTTP_ORIGIN", "")
+        del_panel = tenant_del_panel(origen) if origen else None
+        if del_panel is not None:
+            for negocio in negocios:
+                if negocio.pk == del_panel.pk:
+                    return negocio
+    return negocios[0]
 
 
 def _completar_ingreso(request, user, confiar_dispositivo=False, **extra):
@@ -148,7 +165,7 @@ def _completar_ingreso(request, user, confiar_dispositivo=False, **extra):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    activo = _negocio_por_defecto(user, negocios)
+    activo = _negocio_por_defecto(user, negocios, request)
     request.tenant = activo  # para que el serializer calcule rol y permisos
 
     respuesta = {
@@ -218,7 +235,7 @@ class LoginView(APIView):
         try:
             # La marca del correo es la del negocio por el que entrará. Con
             # varios, la del primero: es el que el panel abrirá por defecto.
-            enviar_codigo_otp(user, otp_code, _negocio_por_defecto(user))
+            enviar_codigo_otp(user, otp_code, _negocio_por_defecto(user, request=request))
         except Exception:  # noqa: BLE001
             # Sin esto el fallo real de SMTP (credenciales, remitente rechazado,
             # timeout) queda invisible detrás del 500 genérico de abajo.
@@ -788,7 +805,7 @@ class SolicitarResetView(APIView):
         user.reset_intentos = 0
         user.save(update_fields=["reset_codigo", "reset_expira", "reset_intentos"])
         try:
-            enviar_codigo_restablecer(user, codigo, _negocio_por_defecto(user))
+            enviar_codigo_restablecer(user, codigo, _negocio_por_defecto(user, request=self.request))
         except Exception:  # noqa: BLE001
             # La respuesta no cambia (no puede delatar que la cuenta existe),
             # pero el fallo de envío queda en el registro.

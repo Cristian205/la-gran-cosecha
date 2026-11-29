@@ -504,3 +504,24 @@ def test_sin_permiso_no_se_tocan_las_mesas(api_staff, qr):
 
 def test_sin_el_modulo_el_panel_de_mesas_es_403(api_owner, negocio):
     assert api_owner.get(URL_MESAS).status_code == 403
+
+
+# ==========================================================================
+# 6. CADA NEGOCIO, SU TIENDA
+# ==========================================================================
+def test_el_panel_sabe_la_direccion_de_la_tienda_de_cada_negocio(api_owner, negocio):
+    """
+    El panel previsualiza la tienda del negocio ACTIVO. Antes leía una sola
+    variable de entorno para todos, y el editor de un restaurante mostraba la
+    tienda de otro negocio.
+    """
+    from apps.tenancy.models import Domain
+
+    [mio] = api_owner.get("/api/auth/me/").json()["negocios"]
+    assert mio["url_tienda"] == "http://testserver"  # el dominio del fixture
+
+    Domain.objects.create(tenant=negocio, hostname="mi-restaurante.crafteech.com", es_primario=False)
+    Domain.objects.filter(hostname="testserver").update(es_primario=False, verificado=False)
+    Domain.objects.filter(hostname="mi-restaurante.crafteech.com").update(es_primario=True)
+    [mio] = api_owner.get("/api/auth/me/").json()["negocios"]
+    assert mio["url_tienda"] == "https://mi-restaurante.crafteech.com"

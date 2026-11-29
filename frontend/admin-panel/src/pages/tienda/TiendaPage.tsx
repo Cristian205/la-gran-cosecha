@@ -1,3 +1,4 @@
+import { urlTienda } from "../../tiendaUrl";
 /**
  * El constructor de la tienda.
  *
@@ -64,19 +65,6 @@ const ZOOMS = [
 
 /** El aire alrededor del marco de la previa, en px. */
 const MARGEN_PREVIA = 32;
-
-/**
- * La dirección de la tienda de este negocio.
- *
- * Devuelve null si no está configurada, y la pantalla lo dice. Caer al mismo
- * origen «por si comparten proxy» enmarcaba el propio panel dentro de la vista
- * previa: una pantalla que se contiene a sí misma desconcierta más que un aviso.
- */
-function urlTienda(): string | null {
-  const bruta = import.meta.env.VITE_TIENDA_URL;
-  if (!bruta) return null;
-  return String(bruta).replace(/\/+$/, "");
-}
 
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -559,7 +547,8 @@ export function TiendaPage() {
           {!origen ? (
             <p className="campo-ayuda editor-sin-url">
               Falta configurar la dirección de tu tienda. Añade{" "}
-              <code>VITE_TIENDA_URL</code> al entorno del panel (en desarrollo,{" "}
+              <code>VITE_TIENDA_URL</code> al entorno del panel, o conecta un dominio verificado a
+              este negocio (en desarrollo,{" "}
               <code>http://localhost:5175</code>) y recarga.
             </p>
           ) : (

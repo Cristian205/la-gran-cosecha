@@ -1,3 +1,4 @@
+import { urlTienda } from "../../tiendaUrl";
 /**
  * Las páginas de la tienda y sus secciones, sin la vista previa.
  *
@@ -145,9 +146,7 @@ export function PaginasTab() {
     return <div className="panel vacio">Tu tienda todavía no tiene páginas.</div>;
   }
 
-  const origen = import.meta.env.VITE_TIENDA_URL
-    ? String(import.meta.env.VITE_TIENDA_URL).replace(/\/+$/, "")
-    : null;
+  const origen = urlTienda();
 
   return (
     <div className="panel paginas-tab">

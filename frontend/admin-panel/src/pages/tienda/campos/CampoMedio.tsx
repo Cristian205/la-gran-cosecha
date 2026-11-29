@@ -1,3 +1,4 @@
+import { urlTienda } from "../../../tiendaUrl";
 import { AlertTriangle, ImagePlus, Library, Trash2, Upload, Video } from "lucide-react";
 import { useRef, useState } from "react";
 import { subirArchivo } from "../../../api/media";
@@ -35,7 +36,7 @@ const LIMITES = {
  */
 export function urlDeVista(valor: string): string {
   if (!valor.startsWith("/") || valor.startsWith("//")) return valor;
-  const tienda = String(import.meta.env.VITE_TIENDA_URL ?? "").replace(/\/+$/, "");
+  const tienda = urlTienda() ?? "";
   return tienda ? `${tienda}${valor}` : valor;
 }
 

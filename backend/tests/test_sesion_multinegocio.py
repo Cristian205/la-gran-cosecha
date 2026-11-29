@@ -224,3 +224,50 @@ def test_un_nombre_vacio_se_rechaza(api_owner):
     r = api_owner.patch("/api/auth/me/", {"nombre_usuario": " a "}, format="json")
     assert r.status_code == 400
     assert "nombre_usuario" in r.data
+
+
+# ==========================================================================
+# CADA NEGOCIO, SU ENTRADA AL PANEL
+# ==========================================================================
+def test_entrar_por_el_panel_de_un_negocio_abre_ese_negocio(api, contadora, dos_negocios):
+    """
+    `panel-perfumeria…` es la entrada de la perfumería, con su marca. Quien
+    entra por ahí y trabaja en los dos negocios tiene que caer en la
+    perfumería, no en el primero por orden alfabético.
+    """
+    _, perfumeria = dos_negocios
+    Domain.objects.create(tenant=perfumeria, hostname="panel-perfumeria.plataforma.test")
+
+    api.credentials(HTTP_ORIGIN="https://panel-perfumeria.plataforma.test")
+    respuesta = iniciar_sesion(api, contadora.email_usuario)
+    assert respuesta.status_code == 200
+    activo = next(n for n in respuesta.json()["user"]["negocios"] if n["activo"])
+    assert activo["slug"] == "perfumeria-xyz"
+
+
+def test_la_entrada_de_un_negocio_ajeno_no_cuela_a_nadie(api, contadora, dos_negocios):
+    """Si la persona no trabaja en el negocio de esa entrada, entra al suyo de siempre."""
+    ajeno = Tenant.objects.create(slug="otro", nombre="Otro", estado="ACTIVO")
+    Domain.objects.create(tenant=ajeno, hostname="panel-otro.plataforma.test")
+
+    api.credentials(HTTP_ORIGIN="https://panel-otro.plataforma.test")
+    respuesta = iniciar_sesion(api, contadora.email_usuario)
+    activo = next(n for n in respuesta.json()["user"]["negocios"] if n["activo"])
+    assert activo["slug"] == "la-gran-cosecha"
+
+
+def test_el_panel_de_un_negocio_pasa_cors_sin_tocar_variables(api, dos_negocios, settings):
+    """Registrar y verificar el dominio basta: no hay que añadirlo a CORS_ALLOWED_ORIGINS."""
+    settings.CORS_ALLOW_ALL_ORIGINS = False
+    settings.CORS_ALLOWED_ORIGINS = []
+    _, perfumeria = dos_negocios
+    Domain.objects.create(tenant=perfumeria, hostname="panel-perfumeria.plataforma.test")
+    Domain.objects.create(tenant=perfumeria, hostname="sin-verificar.plataforma.test", verificado=False)
+
+    r = api.options("/api/auth/login/", HTTP_ORIGIN="https://panel-perfumeria.plataforma.test",
+                    HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST")
+    assert r["Access-Control-Allow-Origin"] == "https://panel-perfumeria.plataforma.test"
+
+    for ajeno in ("https://sin-verificar.plataforma.test", "https://cualquiera.example"):
+        r = api.options("/api/auth/login/", HTTP_ORIGIN=ajeno, HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST")
+        assert "Access-Control-Allow-Origin" not in r

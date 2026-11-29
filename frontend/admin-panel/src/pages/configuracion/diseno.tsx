@@ -9,11 +9,9 @@ import { alertaExito } from "../../utils/alertas";
 import { BarraGuardado, CabeceraVista, Cargando, ErrorCarga, Estado, Fila, Grupo, Interruptor } from "./ui";
 import { useSiteConfig } from "./usarSiteConfig";
 
-/** La dirección pública de la tienda, si el panel la conoce. */
-export function urlTienda(): string | null {
-  const bruta = import.meta.env.VITE_TIENDA_URL;
-  return bruta ? String(bruta).replace(/\/+$/, "") : null;
-}
+/** La dirección pública de la tienda del negocio activo (ver `tiendaUrl.ts`). */
+export { urlTienda } from "../../tiendaUrl";
+import { urlTienda } from "../../tiendaUrl";
 
 // ======================================================================= plantillas
 export function PlantillasVista() {

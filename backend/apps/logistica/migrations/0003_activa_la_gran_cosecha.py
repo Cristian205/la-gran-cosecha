@@ -48,8 +48,14 @@ class Migration(migrations.Migration):
     dependencies = [
         ("logistica", "0002_row_level_security"),
         ("billing", "0014_producto_plano_carga"),
-        ("business", "__latest__"),
-        ("tenancy", "__latest__"),
+        # Fijas, NO "__latest__". "__latest__" se resuelve al cargar el grafo,
+        # no al escribir la migración: cuando `tenancy` sumó la 0005 (rol de
+        # cocina), esta pasó a depender de ella, y en las bases donde esta ya
+        # estaba aplicada Django declaró el historial inconsistente y
+        # `migrate` dejó de correr. Estas eran las últimas el día que se
+        # escribió esta migración, que es lo que de verdad necesita.
+        ("business", "0006_paneles_laterales_en_lista"),
+        ("tenancy", "0004_registra_dominios_iniciales"),
     ]
 
     # Al revertir no se apaga nada: quitarle un módulo a un cliente no debe
