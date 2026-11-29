@@ -1,3 +1,4 @@
+import { fijarUrlTienda } from "../tiendaUrl";
 import {
   createContext,
   useContext,
@@ -125,6 +126,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const negocios = usuario?.negocios ?? [];
   const negocioActivo = negocios.find((n) => n.activo) ?? null;
+  // Se fija durante el render (no en un efecto) para que las pantallas que la
+  // leen en su primer render ya vean la tienda de ESTE negocio.
+  fijarUrlTienda(negocioActivo?.url_tienda);
 
   /**
    * Cambia de negocio y recarga la página.

@@ -63,6 +63,22 @@ class Tenant(models.Model):
         """Un tenant suspendido o archivado no atiende peticiones."""
         return self.estado in ("PRUEBA", "ACTIVO")
 
+    def url_publica(self) -> str | None:
+        """
+        La dirección de la tienda de este negocio: su dominio principal
+        verificado, o el primero verificado que tenga. None si no tiene.
+
+        Es la que llevan los QR de las mesas y la que el panel usa para
+        previsualizar la tienda del negocio en el que se está trabajando. Lee
+        `dominios.all()` para aprovechar un `prefetch_related("dominios")`.
+        """
+        verificados = [d for d in self.dominios.all() if d.verificado]
+        if not verificados:
+            return None
+        dominio = next((d for d in verificados if d.es_primario), verificados[0]).hostname
+        local = dominio.startswith(("localhost", "127.0.0.1")) or dominio == "testserver"
+        return f"{'http' if local else 'https'}://{dominio}"
+
 
 # ==========================================================================
 # 2. DOMAIN — por dónde se llega al negocio

@@ -18,21 +18,15 @@ CORRECCION = "q"
 
 
 def dominio_publico(tenant) -> str | None:
-    """El dominio principal y verificado de la tienda, o el primero que haya."""
-    dominios = tenant.dominios.filter(verificado=True)
-    return (
-        dominios.filter(es_primario=True).values_list("hostname", flat=True).first()
-        or dominios.values_list("hostname", flat=True).first()
-    )
+    """El dominio de la tienda (sin esquema), o None si no tiene ninguno verificado."""
+    url = tenant.url_publica()
+    return url.split("://", 1)[1] if url else None
 
 
 def url_publica(punto) -> str | None:
     """La URL completa que lleva el QR. None si el negocio no tiene dominio."""
-    dominio = dominio_publico(punto.tenant)
-    if not dominio:
-        return None
-    local = dominio.startswith(("localhost", "127.0.0.1")) or dominio == "testserver"
-    return f"{'http' if local else 'https'}://{dominio}{punto.ruta()}"
+    base = punto.tenant.url_publica()
+    return f"{base}{punto.ruta()}" if base else None
 
 
 def _qr(url: str):

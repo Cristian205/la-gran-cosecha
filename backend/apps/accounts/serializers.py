@@ -126,8 +126,13 @@ class UsuarioSerializer(serializers.ModelSerializer):
                 "nombre": m.tenant.nombre,
                 "rol": m.rol,
                 "activo": m.tenant_id == getattr(activo, "id", None),
+                # Cada negocio tiene su tienda: el panel previsualiza la del
+                # negocio activo, no una dirección fija para todos.
+                "url_tienda": m.tenant.url_publica(),
             }
-            for m in obj.memberships.filter(activo=True).select_related("tenant")
+            for m in obj.memberships.filter(activo=True)
+            .select_related("tenant")
+            .prefetch_related("tenant__dominios")
             if m.tenant.esta_operativo
         ]
 
