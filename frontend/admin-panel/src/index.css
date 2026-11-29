@@ -2245,3 +2245,46 @@ thead tr.fila-filtros th {
   border: none; border-radius: 50%; background: transparent; color: var(--gris);
 }
 .filtro-col-limpiar:hover { background: var(--gris-claro); color: var(--dark); }
+
+/* ---- Aviso «Instala el panel» (ver pwa/AvisoInstalar.tsx) ---- */
+.aviso-instalar {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(420px, calc(100vw - 2rem));
+  padding: 0.9rem 0.9rem 0.9rem 1.1rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+  animation: aviso-instalar-entra 0.3s ease;
+}
+.aviso-instalar-texto { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; min-width: 0; font-size: 0.85rem; color: var(--gris); }
+.aviso-instalar-texto strong { font-size: 0.92rem; color: var(--texto, inherit); }
+.aviso-instalar-glifo { vertical-align: -2px; }
+.aviso-instalar-boton { flex: none; }
+.aviso-instalar-cerrar {
+  flex: none;
+  display: inline-flex;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gris);
+  cursor: pointer;
+}
+.aviso-instalar-cerrar:hover { background: var(--superficie-2); }
+@media (max-width: 640px) {
+  .aviso-instalar { left: 1rem; right: 1rem; width: auto; }
+}
+@keyframes aviso-instalar-entra {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-instalar { animation: none; }
+}

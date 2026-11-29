@@ -1,6 +1,8 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .app_panel import IconoPanelView, ManifiestoPanelView
+
 from .views import (
     AnuncioViewSet,
     BeneficioComercialViewSet,
@@ -22,6 +24,9 @@ router.register(r"ofertas", OfertaProductoViewSet, basename="ofertas")
 
 urlpatterns = [
     path("site-config/", SiteConfigView.as_view(), name="site-config"),
+    # La app instalable del panel: manifiesto e ícono por negocio (ver app_panel.py).
+    path("app-panel/manifiesto/", ManifiestoPanelView.as_view(), name="app-panel-manifiesto"),
+    path("app-panel/icono/<int:tamano>/", IconoPanelView.as_view(), name="app-panel-icono"),
     path("legal/", LegalView.as_view(), name="legal"),
 ]
 

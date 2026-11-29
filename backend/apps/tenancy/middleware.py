@@ -229,31 +229,7 @@ class TenantMiddleware:
         origen = request.META.get("HTTP_ORIGIN", "")
         if not origen:
             return None
-        hostname = origen.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower()
-        if not hostname:
-            return None
-        slug = getattr(settings, "TENANCY_ORIGENES_PANEL", {}).get(hostname)
-        if slug:
-            return Tenant.objects.filter(slug=slug).first()
-
-        # Un dominio verificado del negocio (p. ej. `panel.crafteech.com`,
-        # registrado desde el panel Root) vale igual que la lista fija: sin
-        # esto, cada dominio nuevo del panel exigía tocar una variable de
-        # entorno y, mientras tanto, el panel salía sin logo ni nombre. Es la
-        # misma consulta, y la misma caché, que resuelve un `Host`.
-        clave = f"{CACHE_PREFIJO}{hostname}"
-        id_tenant = cache.get(clave)
-        if id_tenant is None:
-            dominio = (
-                Domain.objects.filter(hostname=hostname, verificado=True)
-                .only("tenant_id")
-                .first()
-            )
-            id_tenant = dominio.tenant_id if dominio else 0
-            cache.set(clave, id_tenant, CACHE_SEGUNDOS)
-        if not id_tenant:
-            return None
-        return Tenant.objects.filter(pk=id_tenant).first()
+        return tenant_del_panel(origen)
 
     def _tenant_de_cabecera(self, request):
         if not getattr(settings, "TENANCY_ACEPTA_CABECERA", False):
@@ -267,6 +243,43 @@ class TenantMiddleware:
         # altura `request.user` todavía es anónimo con JWT, porque DRF
         # autentica dentro de la vista, no en el middleware.
         return Tenant.objects.filter(slug=slug).first()
+
+
+def tenant_del_panel(origen_o_host: str):
+    """
+    El negocio al que pertenece una dirección del panel (`https://panel.x.com`
+    o solo `panel.x.com`).
+
+    Primero la lista fija `TENANCY_ORIGENES_PANEL`; después, un dominio
+    verificado del negocio (p. ej. `panel.crafteech.com`, registrado desde el
+    panel Root). Sin lo segundo, cada dominio nuevo del panel exigía tocar una
+    variable de entorno y, mientras tanto, el panel salía sin logo ni nombre.
+    Es la misma consulta, y la misma caché, que resuelve un `Host`.
+
+    Módulo y no método: la usan también el manifiesto y el ícono de la app
+    instalable del panel (`content/app_panel.py`), que reciben el dominio por
+    parámetro porque el navegador no manda `Origin` al pedir un ícono.
+    """
+    hostname = (origen_o_host or "").split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower()
+    if not hostname:
+        return None
+    slug = getattr(settings, "TENANCY_ORIGENES_PANEL", {}).get(hostname)
+    if slug:
+        return Tenant.objects.filter(slug=slug).first()
+
+    clave = f"{CACHE_PREFIJO}{hostname}"
+    id_tenant = cache.get(clave)
+    if id_tenant is None:
+        dominio = (
+            Domain.objects.filter(hostname=hostname, verificado=True)
+            .only("tenant_id")
+            .first()
+        )
+        id_tenant = dominio.tenant_id if dominio else 0
+        cache.set(clave, id_tenant, CACHE_SEGUNDOS)
+    if not id_tenant:
+        return None
+    return Tenant.objects.filter(pk=id_tenant).first()
 
 
 def limpiar_cache_de_dominio(hostname: str) -> None:

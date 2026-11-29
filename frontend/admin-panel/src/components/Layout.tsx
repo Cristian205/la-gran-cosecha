@@ -1,4 +1,4 @@
-import { ChevronDown, Clock, LogOut, Menu, Search, Settings, User, Wallet } from "lucide-react";
+import { ChevronDown, Clock, Download, LogOut, Menu, Search, Settings, User, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -10,6 +10,8 @@ import { Sidebar, useModoSidebar } from "./Sidebar";
 import type { Estadisticas } from "../types";
 import "./navbar.css";
 import { formatoPrecio } from "../utils";
+import { AvisoInstalar, EVENTO_MOSTRAR } from "../pwa/AvisoInstalar";
+import { instalar, useInstalacion } from "../pwa/instalacion";
 
 const REFRESCO_RESUMEN_MS = 120_000;
 /** En Mac el atajo es ⌘K; en el resto, Ctrl K (el listener acepta ambos). */
@@ -34,7 +36,8 @@ function rolLegible(rol?: string): string {
 }
 
 export function Layout() {
-  const { usuario, logout } = useAuth();
+  const { usuario, logout, negocioActivo } = useAuth();
+  const instalacion = useInstalacion();
   const navigate = useNavigate();
 
   const [colapsado, setColapsado] = useState(
@@ -238,6 +241,21 @@ export function Layout() {
                   <button type="button" role="menuitem" onClick={() => irA("/configuracion")}>
                     <Settings size={16} /> Preferencias
                   </button>
+                  {/* Siempre a mano, también si se cerró el aviso: el diálogo
+                      nativo en Chrome/Edge, los pasos en el iPhone. */}
+                  {instalacion.modo && !instalacion.instalada && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuAbierto(false);
+                        if (instalacion.modo === "nativo") void instalar();
+                        else window.dispatchEvent(new Event(EVENTO_MOSTRAR));
+                      }}
+                    >
+                      <Download size={16} /> Instalar app
+                    </button>
+                  )}
                   <div className="menu-usuario-sep" />
                   <button type="button" role="menuitem" className="salir" onClick={salir}>
                     <LogOut size={16} /> Cerrar sesión
@@ -249,6 +267,7 @@ export function Layout() {
         </header>
 
         <Outlet />
+        <AvisoInstalar nombre={negocioActivo?.nombre} />
         <ColumnasAjustables />
       </div>
 
