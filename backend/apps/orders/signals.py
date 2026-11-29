@@ -34,7 +34,11 @@ def notificar_cliente_nuevo(sender, instance, created, **kwargs):
 def notificar_pedido_nuevo(sender, instance, created, **kwargs):
     if not created:
         return
-    nombre = instance.cliente.nombre_cliente if instance.cliente else "cliente sin registrar"
+    if instance.cliente:
+        nombre = instance.cliente.nombre_cliente
+    else:
+        # El pedido de una mesa no tiene cliente: tiene mesa.
+        nombre = (instance.contexto or {}).get("recurso_nombre") or "cliente sin registrar"
     Notificacion.all_tenants.create(
         tenant=instance.tenant,
         tipo="PEDIDO_NUEVO",

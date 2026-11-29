@@ -69,6 +69,7 @@ LOCAL_APPS = [
     "apps.menus",
     "apps.servicio_qr",
     "apps.preparacion",
+    "apps.tiempo_real",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -291,6 +292,32 @@ TENANCY_CLAVE_SERVIDOR = env("TENANCY_CLAVE_SERVIDOR", default="")
 #: `orders.vistas_tienda.ConsultaClienteThrottle`). Quien busca su propio
 #: historial usa dos o tres; quien prueba cédulas ajenas, cientos.
 TASA_CONSULTA_CLIENTE = env("TASA_CONSULTA_CLIENTE", default="10/min")
+
+# Pedido en la mesa (apps.servicio_qr). Cuánto puede tocar el borrador un
+# mismo dispositivo y cuántas veces puede confirmar, y tras cuánto tiempo sin
+# actividad una mesa SIN pedidos se da por abandonada (el siguiente que se
+# siente no hereda el borrador del anterior).
+TASA_MESA_EDITAR = env("TASA_MESA_EDITAR", default="60/min")
+TASA_MESA_CONFIRMAR = env("TASA_MESA_CONFIRMAR", default="5/min")
+MESA_MINUTOS_INACTIVIDAD = env.int("MESA_MINUTOS_INACTIVIDAD", default=180)
+
+# Tiempo real (apps.tiempo_real): el WebSocket del panel.
+#
+# Con REDIS_URL, los avisos viajan por Redis y llegan a TODOS los procesos (un
+# aviso emitido por el worker 1 lo recibe el socket abierto en el worker 2).
+# Sin Redis se usa la capa en memoria, que solo sirve con un proceso: vale para
+# desarrollo y para la suite, no para producción con varios workers.
+ASGI_APPLICATION = "config.asgi.application"
+REDIS_URL = env("REDIS_URL", default="")
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL], "capacity": 1500, "expiry": 30},
+        }
+    }
+else:
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

@@ -1,5 +1,8 @@
 import {
   Bike,
+  BookOpen,
+  QrCode,
+  ChefHat,
   Boxes,
   CalendarClock,
   ClipboardList,
@@ -47,6 +50,27 @@ export const SECCIONES_DISPONIBLES: SeccionDisponible[] = [
     label: "Caja",
     icon: ScanLine,
     permiso: "pos.add_venta",
+  },
+  {
+    clave: "menus",
+    to: "/menus",
+    label: "Menús",
+    icon: BookOpen,
+    permiso: "menus.view_menu",
+  },
+  {
+    clave: "mesas",
+    to: "/mesas",
+    label: "Mesas y QR",
+    icon: QrCode,
+    permiso: "servicio_qr.view_sesionmesa",
+  },
+  {
+    clave: "cocina",
+    to: "/cocina",
+    label: "Cocina",
+    icon: ChefHat,
+    permiso: "preparacion.view_comanda",
   },
   {
     clave: "reservas",
@@ -130,7 +154,7 @@ export const LAYOUT_POR_DEFECTO: NodoSidebar[] = [
     tipo: "grupo",
     id: "operacion",
     titulo: "Operación",
-    items: ["dashboard", "pedidos", "clientes", "domicilios", "plano", "caja", "reservas"],
+    items: ["dashboard", "pedidos", "clientes", "domicilios", "plano", "caja", "menus", "mesas", "cocina", "reservas"],
   },
   {
     // "Productos pendientes" vive aquí: aprobarlos es decidir qué entra al

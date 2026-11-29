@@ -5,7 +5,7 @@
   },
   "deploy": {
     "preDeployCommand": ["python manage.py migrate --noinput"],
-    "startCommand": "gunicorn config.wsgi:application",
+    "startCommand": "gunicorn config.asgi:application",
     "healthcheckPath": "/healthz",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",

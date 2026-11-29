@@ -658,14 +658,15 @@ Convenciones:
 | GET | `/api/publico/menus/vigentes/?ubicacion=` | Menús que rigen ahora, con sus platos, precio, opciones y disponibilidad |
 | GET | `/api/publico/menus/hoy/` | Lo de hoy, incluidos los menús que aún no abren (para la página indexable) |
 | GET | `/api/catalog/…` | Carta y detalle de plato (ya existe; se añaden opciones y etiquetas) |
-| POST | `/api/publico/mesa/{mesa}/{token}/sesion/` | Resuelve el QR por el token (el tramo `{mesa}` solo se compara, ver §7.4), abre o se une a la sesión y crea el borrador. Devuelve la mesa, el menú y el borrador. El route handler de Next fija la cookie httpOnly `kx_borrador` |
-| GET | `/api/publico/borrador/` | Borrador actual, con precios calculados y alertas («ya no hay ajiaco») |
-| POST | `/api/publico/borrador/lineas/` | Agregar `{item, cantidad, opciones, nota}` |
-| PATCH | `/api/publico/borrador/lineas/{id}/` | Cambiar cantidad, opciones o nota |
-| DELETE | `/api/publico/borrador/lineas/{id}/` | Quitar |
-| PATCH | `/api/publico/borrador/` | `nombre_comensal` y `observaciones` |
-| POST | `/api/publico/borrador/confirmar/` | `{version}` → 201 `{numero, estado, codigo_seguimiento}`. Es idempotente: un segundo clic devuelve 200 con el mismo pedido |
-| GET | `/api/publico/pedidos/{codigo_seguimiento}/` | Estado para el polling del comensal (reutiliza `orders/seguimiento.py` si encaja) |
+| POST | `/api/publico/mesa/{mesa}/{token}/entrar/` | Resuelve el QR por el token (el tramo `{mesa}` solo se lee, ver §7.4), abre o se une a la sesión y crea el borrador. Devuelve la mesa, la ruta correcta y, la primera vez, la `clave` que el route handler de Next guarda en la cookie httpOnly `kx_mesa` y quita del cuerpo |
+| GET | `/api/publico/mesa/` | Todo en una petición: la mesa, los menús de hoy de su sede, el borrador con precios calculados y alertas («ya no hay ajiaco») y las rondas ya enviadas |
+| POST | `/api/publico/mesa/lineas/` | Agregar `{item, cantidad, opciones, nota}`. Una línea igual suma cantidad |
+| PATCH · DELETE | `/api/publico/mesa/lineas/{id}/` | Cambiar cantidad, opciones o nota · quitar |
+| PATCH | `/api/publico/mesa/borrador/` | `nombre_comensal` y `observaciones` |
+| POST | `/api/publico/mesa/confirmar/` | `{version}` → 201 `{pedido, pedidos}`. Idempotente: un segundo clic devuelve 200 con el mismo pedido |
+| GET | `/api/publico/mesa/pedidos/` | Las rondas de ESTE dispositivo y su estado, para el sondeo (no se expone un código de seguimiento: la cookie ya identifica al comensal) |
+
+El comensal se identifica con la cabecera `X-Mesa-Clave`, que solo pone el servidor de la tienda a partir de la cookie. Throttles: editar `TASA_MESA_EDITAR` (60/min), confirmar `TASA_MESA_CONFIRMAR` (5/min), por dispositivo o por IP del visitante.
 
 ### 5.2 Panel: menús y catálogo
 
@@ -684,14 +685,14 @@ Convenciones:
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| CRUD | `/api/reservations/recursos/` (ya existe; queda como «Mesas») | `reservations.change_recurso` |
-| GET | `/api/servicio/puntos-qr/` | `servicio_qr.change_puntoqr` |
-| POST | `/api/servicio/puntos-qr/{id}/rotar/` | `servicio_qr.change_puntoqr` (auditado) |
-| GET | `/api/servicio/puntos-qr/{id}/imagen.png?tamano=&logo=1` · `imagen.svg` | `servicio_qr.change_puntoqr` |
-| POST | `/api/servicio/puntos-qr/plantilla.pdf` `{ids, por_hoja, con_logo}` | `servicio_qr.change_puntoqr` |
-| GET | `/api/servicio/mesas/estado/` | Ocupación en vivo: libre / armando pedido / con pedidos / por cobrar. Permiso `servicio_qr.view_sesionmesa` |
-| GET | `/api/servicio/mesas/{recurso}/historial/` | `servicio_qr.view_sesionmesa` |
-| POST | `/api/servicio/sesiones/{id}/cerrar/` | `servicio_qr.change_sesionmesa` |
+| GET | `/api/servicio/mesas/` | Mesas con su QR (se crea la primera vez que se mira) y su estado ahora: `LIBRE`, `ABIERTA`, `CON_PEDIDOS`. `servicio_qr.view_sesionmesa` o `change_puntoqr` |
+| POST · PATCH | `/api/servicio/mesas/` · `{id}/` | Crear (el código sale del nombre) y editar. No se borran: se apagan. `servicio_qr.change_puntoqr` |
+| POST | `/api/servicio/mesas/{id}/rotar/` · `qr-activo/` `{activo}` | `servicio_qr.change_puntoqr` (en la bitácora `EventoPuntoQR`) |
+| GET | `/api/servicio/mesas/{id}/qr/?formato=svg\|png&tamano=` | `servicio_qr.change_puntoqr`. `Cache-Control: no-store`: el token es secreto |
+| GET | `/api/servicio/mesas/{id}/historial/` | Sesiones recientes y cambios del QR |
+| POST | `/api/servicio/mesas/{id}/cerrar/` | `servicio_qr.change_sesionmesa`. Libera la mesa; en la fase 6 lo hará el POS al cobrar |
+
+La hoja para imprimir (seis tarjetas por carta) se arma en el panel y se imprime desde el navegador; «Guardar como PDF» cubre la plantilla PDF que se había previsto en el servidor.
 
 ### 5.4 Panel: pedidos, cocina, dashboard y tiempo real
 
@@ -1144,9 +1145,9 @@ no se vende hasta que su fase está completa.
 | **0. Decisiones** (este documento) | Validar §11. Revisar `orders/inventario.py` (riesgo de doble descuento, §11), la zona horaria del negocio y la auditoría existente | Documento aprobado |
 | **1. Base de datos y permisos** ✅ | Modelos de `menus`, `servicio_qr`, `preparacion` (con RLS); extensiones de `catalog` y `orders`; rol `COCINA` y su plantilla; productos de `billing` en `BORRADOR` | Migraciones reversibles. Tests de modelo, de máquina de estados y de roles (`tests/test_restaurante_fase1.py`). El test de «no ramificar por sector» sigue verde. Los módulos se añaden al preset «Restaurante» cuando pasen a `ACTIVO`, y la capacidad `pedido_requiere_aceptacion` llega en la fase 5 junto con la función que la lee |
 | **2. Catálogo y sitio público** ✅ | Ficha del plato (etiquetas, ingredientes, alérgenos, destacado) y grupos de opciones, en la API y en el editor del panel (visible solo con Menús en el plan). Vigencia calculada de menús y `GET /api/menus/publico/hoy/` (se adelantó de la fase 3). Bloques `menu-del-dia`, `platos-destacados` y `horarios-ubicacion`. Plantilla «Restaurante», enlazada al preset. `/menu-del-dia` indexable, con JSON-LD `Menu` y en el sitemap | `tests/test_restaurante_fase2.py`. La galería de varias fotos por plato pasa a la fase 7 (marketing), junto con el Open Graph por plato |
-| **3. Menús del día (panel)** | CRUD, calendario, publicar/pausar/finalizar, duplicar, vigencia calculada, cupo y agotado | Tests de vigencia: zona horaria, medianoche, recurrentes, prioridad |
-| **4. QR y pedido en mesa** | Mesas como tabla compartida, `PuntoQR`, PNG/SVG/PDF, `/m/[token]`, sesión, borrador, confirmación transaccional, estado del pedido | Tests de idempotencia, agotado, menú no vigente, token de otro negocio y precio congelado. Test `postgres`: dos confirmaciones concurrentes por el último plato |
-| **5. Tiempo real y cocina** | Channels + Redis + ASGI, tickets, pantalla de cocina, estaciones, transiciones con versión, historial, sonido, Wake Lock | Una comanda aparece en menos de 2 s. Al cortar el socket no se pierde nada (recuperación por cursor). El cocinero recibe 403 en el resto del panel y nunca recibe precios |
+| **3. Menús del día (panel)** ✅ | Sección «Menús» del panel: calendario semanal (los recurrentes aparecen en cada día que rigen), editor con pestañas Platos / Datos / Historial. Publicar, pausar, reanudar y finalizar por operaciones con la fila bloqueada; duplicar a otra fecha (también la única forma de reofrecer uno finalizado); precio y cupo por plato guardados al salir del campo; agotar/reponer con su propio permiso (la cocina agota, no cambia precios). Auditoría en `EventoMenu`, con el valor de antes y después | `tests/test_restaurante_fase3.py`: transiciones, publicar sin platos o en un día pasado (409), duplicar sin lo vendido, el cupo no baja de lo vendido, un plato con ventas no se quita, 403 sin el módulo |
+| **4. QR y pedido en mesa** ✅ | Panel «Mesas y QR»: una tarjeta por mesa (la misma tabla `Recurso` de reservas) con su estado (libre, armando pedido, con pedidos y total), su QR generado en el servidor con `segno` (SVG para imprenta, PNG), cambiar código (rotar) y desactivar con bitácora en `EventoPuntoQR`, liberar la mesa e imprimir una hoja con todos los QR (desde el navegador: «Guardar como PDF» reemplaza a la plantilla PDF del servidor). Tienda: `/m/<mesa>/<token>` es un route handler que abre la sesión, guarda la clave en la cookie httpOnly `kx_mesa` y redirige a `/mesa`, una sola página con hojas inferiores (elegir opciones, revisar y enviar) y el estado de cada ronda con sondeo cada 8 s. Confirmación en una transacción: cupo por `UPDATE` condicional, reserva de inventario como la tienda, `Pedido` con número del día, `DetallePedido` con precio del menú más adicionales congelado y comandas por estación (si el negocio tiene «Cocina»). La cookie identifica al DISPOSITIVO: tras confirmar, la siguiente ronda abre un borrador nuevo en la misma mesa. Una mesa sin pedidos caduca a los `MESA_MINUTOS_INACTIVIDAD` | `tests/test_restaurante_fase4.py` (30): la mesa la decide el token, token de otro negocio 404, opciones validadas, menú pausado, precio congelado, idempotencia, versión vieja, el último plato para uno solo, todo o nada, inventario, otra ronda, caducidad, rotar, imagen, permisos. `test_restaurante_fase4_concurrencia.py` (`postgres`): dos confirmaciones a la vez por el último plato |
+| **5. Tiempo real y cocina** ✅ | Backend por ASGI (Gunicorn con workers de Uvicorn, el mismo servicio de Railway) con Channels y Redis (`REDIS_URL`; sin ella, capa en memoria, válida solo con un proceso). App `tiempo_real`: ticket de 60 s firmado, pedido con el JWT, WebSocket `/ws/panel/`, canales `cocina`, `mesas` y `menus` por negocio, con el mismo módulo y permisos que su pantalla. Los mensajes son AVISOS («la comanda 41 cambió») y cada pantalla vuelve a pedir sus datos por la API: el socket no es una puerta lateral y al reconectar se recarga todo (sustituye a la recuperación por cursor). Pantalla `/cocina` a pantalla completa: cuatro columnas, filtro por estación, minutos con aviso a los 10 y 20, sonido al llegar algo nuevo, Wake Lock, botones que decide el servidor y panel «Platos agotados». Transiciones con la fila bloqueada y `version`; entregar la última comanda descuenta el inventario y deja el pedido ENTREGADO. Capacidad `pedido_requiere_aceptacion` (encendida por defecto). Quien solo tiene permisos de cocina entra directo a `/cocina`. Cancelar comandas queda para la fase 6, con la devolución del cupo | `tests/test_restaurante_fase5.py` (20): aceptar por defecto y sin aceptación, reparto por estación, la cocina no recibe ningún dato de dinero, ciclo completo, saltos y cancelación rechazados, dos tablets (409), el cocinero no entrega, inventario al entregar, una de dos estaciones, ticket vencido o alterado, el socket sin ticket se cierra (4401), solo escucha quien puede, el aviso de un negocio no llega a otro, HTTP por ASGI |
 | **6. Panel operativo y cierre** | Pedidos con filtro «Mesa» y tablero, cancelación con liberación de cupo, plano de mesas en vivo, panel POS «Cuenta de mesa», dashboard del restaurante | Ciclo completo: escanear → pedir → cocinar → entregar → cobrar → la mesa queda libre |
 | **7. Marketing y SEO** | JSON-LD Restaurant/Menu, OG por plato, compartir por WhatsApp, GA4 y Search Console por negocio, eventos de analítica | Rich Results Test sin errores. `/mesa` excluida del índice |
 | **8. Pruebas y producción** | Pruebas de carga (hora punta: 30 mesas confirmando a la vez), seguridad (OWASP en los endpoints públicos), responsive (360 px, tablet, escritorio), ensayo en un restaurante piloto, copias de seguridad verificadas con una restauración | Checklist de despliegue firmado y un piloto real sin incidencias graves durante una semana |
@@ -1172,7 +1173,12 @@ Validadas antes de empezar la fase 1.
    caja *descuenta* al cobrar. El pedido de mesa sigue el camino de la tienda
    (reserva al confirmar y consume al entregar), y la «Cuenta de mesa» del POS
    solo cobra, **sin mover inventario**. Esto se prueba en la fase 6.
-5. **Hosting del backend.** Railway, con Redis para los WebSockets.
+5. **Hosting del backend.** Railway, con Redis para los WebSockets. Desde la
+   fase 5 el mismo servicio corre por ASGI (`gunicorn config.asgi:application`
+   con `uvicorn_worker.UvicornWorker`). Para activarlo: añadir un Redis al
+   proyecto de Railway y pasar su URL al backend como `REDIS_URL`. Sin Redis
+   todo sigue funcionando, pero con varios workers un aviso solo llega a los
+   sockets de su mismo proceso.
 6. **Zona horaria.** Hoy es global (`TIME_ZONE = "America/Bogota"`), y alcanza
    para restaurantes en Colombia. La zona por negocio se añade cuando haya un
    cliente fuera de esa zona horaria.

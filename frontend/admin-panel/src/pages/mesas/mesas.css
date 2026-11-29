@@ -1,0 +1,99 @@
+/* ==========================================================================
+   Mesas y QR: el estado de cada mesa y su código.
+   Solo tokens del panel (con su versión oscura en `:root[data-tema=oscuro]`).
+   La hoja de impresión, al final, es lo único que sale en el papel.
+   ========================================================================== */
+.mesas-resumen { font-size: .85rem; font-weight: 600; color: var(--gris); white-space: nowrap; }
+
+.aviso-mesas {
+  display: flex; align-items: center; gap: .45rem; margin-bottom: 1rem; padding: .6rem .8rem; border-radius: 10px;
+  background: var(--ambar-claro); font-size: .85rem; color: var(--ambar-texto);
+}
+
+.mesas-vacio { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: 2.5rem 1rem; text-align: center; color: var(--gris); }
+
+.mesas-zona { margin-bottom: 1.5rem; }
+.mesas-zona h3 { margin: 0 0 .6rem; font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gris); }
+.mesas-grid { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+
+.mesa-tarjeta {
+  display: flex; align-items: center; gap: .75rem; padding: .7rem; border: 1px solid var(--borde); border-radius: 14px;
+  background: var(--superficie); transition: border-color .15s ease-out;
+}
+.mesa-tarjeta--abierta { border-color: var(--azul-texto); box-shadow: inset 3px 0 0 var(--azul-texto); }
+.mesa-tarjeta--con_pedidos { border-color: var(--verde-400); box-shadow: inset 3px 0 0 var(--verde-400); }
+.mesa-tarjeta--apagada { opacity: .6; }
+
+.mesa-tarjeta-qr { flex-shrink: 0; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.mesa-tarjeta-qr:focus-visible { outline: 2px solid var(--verde-400); outline-offset: 2px; }
+.mesa-qr-mini {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 8px; background: #fff;
+  object-fit: contain; color: var(--gris);
+}
+.mesa-qr-mini--vacio { background: var(--gris-claro); }
+
+.mesa-tarjeta-info { display: flex; flex: 1; flex-direction: column; gap: .15rem; min-width: 0; }
+.mesa-tarjeta-info strong { font-size: .95rem; color: var(--dark); }
+.mesa-tarjeta-info small { font-size: .72rem; color: var(--gris); }
+.mesa-tarjeta-meta { display: inline-flex; align-items: center; gap: .2rem; font-size: .75rem; color: var(--gris); }
+.mesa-tarjeta-acciones { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; }
+
+.mesa-estado {
+  align-self: flex-start; padding: .1rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 700;
+  background: var(--gris-claro); color: var(--gris);
+}
+.mesa-estado--abierta { background: var(--azul-claro); color: var(--azul-texto); }
+.mesa-estado--con_pedidos { background: var(--verde-claro); color: var(--verde-texto); }
+
+/* ---------- Detalle del QR ---------- */
+.qr-detalle { display: grid; gap: 1.25rem; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+.qr-grande {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: .5rem; border: 1px solid var(--borde);
+  border-radius: 14px; background: #fff; color: #555;
+}
+.qr-grande img { width: 100%; height: 100%; }
+.qr-grande--inactivo img { opacity: .25; }
+.qr-grande strong { position: absolute; padding: .25rem .6rem; border-radius: 999px; background: var(--rojo-claro); color: var(--rojo-texto, var(--rojo)); }
+.qr-etiqueta { font-size: .85rem; font-weight: 600; color: var(--dark); }
+.qr-datos { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.qr-url {
+  display: block; overflow-wrap: anywhere; padding: .5rem .6rem; border-radius: 8px; background: var(--gris-claro);
+  font-size: .78rem; color: var(--dark);
+}
+.qr-acciones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.qr-ver-historial { display: inline-flex; align-items: center; gap: .3rem; margin-top: 1rem; }
+.qr-historial h4 { margin: 1rem 0 .4rem; font-size: .85rem; }
+.qr-historial ul { display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: 0; list-style: none; font-size: .8rem; }
+.qr-historial li { display: grid; gap: .5rem; grid-template-columns: 9rem 1fr auto; color: var(--dark); }
+.qr-historial li span:not(:first-child) { color: var(--gris); }
+@media (max-width: 600px) {
+  .qr-detalle { grid-template-columns: 1fr; }
+  .qr-grande { max-width: 260px; margin: 0 auto; }
+  .qr-historial li { grid-template-columns: 1fr; gap: 0; }
+}
+
+.mesas-form { display: grid; gap: 0 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) { .mesas-form { grid-template-columns: 1fr; } }
+
+/* ---------- Impresión ----------
+   Fuera de la impresión la hoja no se ve. Al imprimir, solo se ve ella: seis
+   tarjetas por hoja carta, cada una para recortar y pegar en su mesa. */
+.impresion-qr { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .impresion-qr, .impresion-qr * { visibility: visible; }
+  .impresion-qr {
+    position: absolute; top: 0; left: 0; display: grid; gap: 8mm; width: 100%;
+    grid-template-columns: repeat(2, 1fr); color: #000;
+  }
+  .impresion-qr-tarjeta {
+    display: flex; flex-direction: column; align-items: center; padding: 6mm; border: 1px dashed #999; border-radius: 4mm;
+    break-inside: avoid; text-align: center;
+  }
+  .impresion-qr-tarjeta h2 { margin: 1mm 0 3mm; font-size: 20pt; }
+  .impresion-qr-tarjeta img { width: 55mm; height: 55mm; }
+  .impresion-qr-negocio { margin: 0; font-size: 10pt; letter-spacing: .05em; text-transform: uppercase; }
+  .impresion-qr-texto { margin: 3mm 0 0; font-size: 12pt; font-weight: 600; }
+  .impresion-qr-codigo { margin: 1mm 0 0; font-size: 8pt; color: #666; }
+  @page { size: letter; margin: 12mm; }
+}

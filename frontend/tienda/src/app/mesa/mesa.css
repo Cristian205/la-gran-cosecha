@@ -1,0 +1,164 @@
+/* ==========================================================================
+   La mesa: pedir desde el móvil.
+
+   Solo tokens del tema (--marca-*, --tinta, --superficie, --borde, --radio,
+   --sombra): cada restaurante la ve con sus colores. Pensada para el pulgar:
+   los botones miden 44 px o más y lo importante queda abajo.
+   ========================================================================== */
+.pagina-mesa { padding-top: 1rem; padding-bottom: 7rem; }
+
+.mesa-cabecera { margin-bottom: 1.25rem; }
+.mesa-sobre { margin: 0; font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--marca-700); }
+.mesa-cabecera h1 { margin: .1rem 0 0; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); color: var(--tinta); }
+.mesa-cabecera small { font-size: .6em; font-weight: 500; color: color-mix(in srgb, var(--tinta) 60%, transparent); }
+
+.mesa-vacia {
+  display: flex; flex-direction: column; align-items: center; gap: .75rem; max-width: 26rem;
+  margin: 4rem auto; padding: 0 1rem; text-align: center; color: color-mix(in srgb, var(--tinta) 75%, transparent);
+}
+.mesa-vacia svg { color: var(--marca-700); }
+
+/* ---------- Platos: dos por fila en el móvil ---------- */
+.mesa-platos { grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: .75rem; }
+.plato--mesa .plato-enlace {
+  width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer;
+}
+.plato--mesa .plato-enlace:disabled { cursor: default; }
+.plato--mesa .plato-cuerpo { padding: .65rem .75rem .75rem; }
+.plato--mesa .plato-nombre { font-size: .95rem; }
+.plato--mesa .plato-descripcion {
+  display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: .8rem;
+}
+.plato--mesa .plato-precio { display: flex; align-items: center; justify-content: space-between; }
+.plato-mas {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--marca-500); font-size: 1.2rem; font-weight: 700; line-height: 1; color: #fff;
+}
+
+/* ---------- Barra inferior ---------- */
+.barra-mesa {
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 40;
+  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--superficie) 70%, transparent);
+}
+.barra-mesa-boton {
+  display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 34rem; min-height: 54px; margin: 0 auto;
+  padding: .6rem 1.1rem; border: 0; border-radius: 999px; background: var(--marca-700); box-shadow: var(--sombra-lg);
+  font: inherit; font-weight: 600; color: #fff; cursor: pointer;
+}
+.barra-mesa-boton span:nth-child(2) { flex: 1; text-align: left; }
+.barra-mesa-boton.con-alerta { background: #8a5a00; }
+.barra-mesa-cuenta {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px;
+  background: rgb(255 255 255 / .18);
+}
+
+.mesa-aviso {
+  position: fixed; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); left: 50%; z-index: 70;
+  width: min(92vw, 30rem); padding: .75rem 1rem; border-radius: var(--radio); transform: translateX(-50%);
+  background: var(--tinta); box-shadow: var(--sombra-lg); font-size: .9rem; color: var(--superficie);
+  animation: hoja-in .2s ease-out;
+}
+
+.mesa-recibido {
+  position: relative; display: flex; flex-direction: column; gap: .15rem; margin-bottom: 1.25rem;
+  padding: .9rem 2.5rem .9rem 1rem; border-radius: var(--radio); background: var(--marca-100); color: var(--marca-700);
+}
+.mesa-recibido button {
+  position: absolute; top: .4rem; right: .5rem; width: 36px; height: 36px; border: 0; background: none;
+  font-size: 1.3rem; color: inherit; cursor: pointer;
+}
+
+/* ---------- Selector del plato ---------- */
+.selector-plato { display: flex; flex-direction: column; gap: .8rem; padding-bottom: .25rem; }
+.selector-plato-foto { width: 100%; max-height: 220px; border-radius: var(--radio); object-fit: cover; }
+.selector-plato-descripcion { margin: 0; line-height: 1.5; color: color-mix(in srgb, var(--tinta) 80%, transparent); }
+.selector-plato-detalle { margin: 0; font-size: .85rem; color: color-mix(in srgb, var(--tinta) 70%, transparent); }
+.selector-plato-detalle span { font-weight: 600; }
+.selector-plato-alergenos { color: #8a5a00; }
+
+.selector-grupo { margin: 0; padding: .7rem .8rem; border: 1px solid var(--borde); border-radius: var(--radio); }
+.selector-grupo--falta { border-color: #c2410c; box-shadow: 0 0 0 2px color-mix(in srgb, #c2410c 20%, transparent); }
+.selector-grupo legend {
+  display: flex; align-items: baseline; gap: .5rem; padding: 0 .3rem; font-weight: 700; color: var(--tinta);
+}
+.selector-grupo legend small { font-size: .75rem; font-weight: 500; color: color-mix(in srgb, var(--tinta) 60%, transparent); }
+.selector-opcion { display: flex; align-items: center; gap: .6rem; min-height: 44px; cursor: pointer; }
+.selector-opcion input { width: 20px; height: 20px; accent-color: var(--marca-700); }
+.selector-opcion span { flex: 1; }
+.selector-opcion em { font-style: normal; font-size: .85rem; color: color-mix(in srgb, var(--tinta) 65%, transparent); }
+
+.selector-nota { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; font-weight: 600; color: var(--tinta); }
+.selector-nota input {
+  min-height: 44px; padding: 0 .8rem; border: 1px solid var(--borde); border-radius: var(--radio);
+  background: var(--superficie); font: inherit; font-weight: 400; color: var(--tinta);
+}
+.selector-nota input:focus { outline: none; border-color: var(--marca-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--marca-500) 18%, transparent); }
+
+.selector-pie {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: .75rem; padding-top: .5rem;
+  background: var(--superficie);
+}
+.selector-agregar { flex: 1; min-height: 48px; justify-content: center; }
+.selector-aviso { margin: 0; font-size: .85rem; color: #c2410c; }
+
+.cantidad {
+  display: inline-flex; align-items: center; border: 1px solid var(--borde); border-radius: 999px; background: var(--superficie);
+}
+.cantidad button {
+  display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
+  color: var(--tinta); cursor: pointer;
+}
+.cantidad button:disabled { opacity: .35; cursor: default; }
+.cantidad output { min-width: 1.6rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.cantidad--sm button { width: 36px; height: 36px; }
+
+/* ---------- Hoja del pedido ---------- */
+.hoja-pedido { display: flex; flex-direction: column; gap: .9rem; }
+.pedido-lineas { display: flex; flex-direction: column; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.pedido-linea {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .65rem .75rem; border: 1px solid var(--borde); border-radius: var(--radio);
+}
+.pedido-linea--alerta { border-color: #d97706; background: #fff8eb; }
+.pedido-linea-info { display: flex; flex: 1 1 12rem; flex-direction: column; gap: .1rem; min-width: 0; }
+.pedido-linea-info span { font-size: .8rem; color: color-mix(in srgb, var(--tinta) 65%, transparent); }
+.pedido-linea-info .pedido-linea-nota { font-style: italic; }
+.pedido-linea-info .pedido-linea-aviso { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; color: #8a5a00; }
+.pedido-linea-acciones { display: flex; align-items: center; gap: .6rem; }
+.pedido-linea-precio { min-width: 5.5rem; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+
+.pedido-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; }
+.pedido-total strong { font-size: 1.35rem; color: var(--tinta); }
+.pedido-pago { margin: -.5rem 0 0; font-size: .8rem; color: color-mix(in srgb, var(--tinta) 60%, transparent); }
+.pedido-enviar { min-height: 52px; justify-content: center; }
+
+/* ---------- Tus pedidos ---------- */
+.tus-pedidos { margin-bottom: 2rem; }
+.tus-pedidos h2 { margin: 0 0 .75rem; font-size: 1.1rem; color: var(--tinta); }
+.tus-pedidos > ol { display: flex; flex-direction: column; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.tu-pedido {
+  padding: .85rem 1rem; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+.tu-pedido header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.tu-pedido-estado {
+  padding: .2rem .65rem; border-radius: 999px; background: color-mix(in srgb, var(--tinta) 7%, var(--superficie));
+  font-size: .8rem; font-weight: 700; color: color-mix(in srgb, var(--tinta) 75%, transparent);
+}
+.tu-pedido--lista .tu-pedido-estado { background: var(--marca-500); color: #fff; }
+.tu-pedido--entregada .tu-pedido-estado { background: var(--marca-100); color: var(--marca-700); }
+.tu-pedido--cancelada .tu-pedido-estado { background: #fde8e8; color: #b42318; }
+.tu-pedido-pasos { display: flex; gap: .3rem; margin: .7rem 0; padding: 0; list-style: none; }
+.tu-pedido-pasos li {
+  display: grid; flex: 1; place-items: center; height: 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--tinta) 10%, var(--superficie)); color: transparent;
+}
+.tu-pedido-pasos li.hecho { background: var(--marca-500); }
+.tu-pedido-lineas { margin: .4rem 0 0; padding: 0; list-style: none; font-size: .88rem; }
+.tu-pedido-lineas small { color: color-mix(in srgb, var(--tinta) 60%, transparent); }
+.tu-pedido footer { margin-top: .4rem; font-weight: 700; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mesa-aviso { animation: none; }
+}

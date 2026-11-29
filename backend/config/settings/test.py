@@ -81,3 +81,10 @@ CORS_ALLOW_ALL_ORIGINS = True
 # Los tests de aislamiento crean muchos objetos y comprueban listados enteros;
 # una página de 20 los partiría y daría falsos verdes.
 REST_FRAMEWORK = {**REST_FRAMEWORK, "PAGE_SIZE": 200}  # noqa: F405
+
+# --------------------------------------------------------------------------
+# Tiempo real
+# --------------------------------------------------------------------------
+# Siempre en memoria: `base.py` lee REDIS_URL del .env, y la suite no debe
+# publicar avisos en el Redis de nadie.
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}

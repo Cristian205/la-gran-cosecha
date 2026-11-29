@@ -57,6 +57,17 @@ CAPACIDADES = {
         "defecto": False,
         "consumidor": "catalog.ProductoWriteSerializer: valor inicial de permite_fraccion",
     },
+    "pedido_requiere_aceptacion": {
+        "nombre": "La cocina acepta cada pedido",
+        "descripcion": (
+            "Un pedido hecho desde la mesa llega a la cocina como «Nuevo» y "
+            "alguien tiene que aceptarlo antes de prepararlo. Es la defensa "
+            "contra un QR fotografiado que se usa desde fuera del local. "
+            "Apagado, llega ya aceptado."
+        ),
+        "defecto": True,
+        "consumidor": "preparacion.reparto.crear_comandas: estado inicial de la comanda",
+    },
 }
 
 CLAVES_DE_CAPACIDAD = frozenset(CAPACIDADES)

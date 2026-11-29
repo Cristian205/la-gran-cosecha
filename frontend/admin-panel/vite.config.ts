@@ -19,6 +19,10 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8000",
       "/media": "http://localhost:8000",
+      // El WebSocket del panel. Para probarlo en local, el backend tiene que
+      // correr por ASGI (`uvicorn config.asgi:application`): `runserver` no
+      // atiende sockets.
+      "/ws": { target: "ws://localhost:8000", ws: true },
       // En producción el manifiesto lo sirve `api/manifiesto.js` (Vercel); en
       // desarrollo se le pide directo al backend, para el panel de localhost.
       "/manifest.webmanifest": {
