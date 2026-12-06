@@ -9,7 +9,15 @@ import "./gestion.css";
  * Los estilos están en `gestion.css`, que se carga con este módulo.
  */
 
-export type Tono = "neutro" | "ambar" | "verde" | "azul" | "violeta";
+/**
+ * Tonos semánticos de las pastillas e indicadores. Cada módulo decide qué
+ * tono lleva cada uno de SUS estados (p. ej. `TONO_COMERCIAL` en Pedidos):
+ *   neutro → cerrado, archivado · ambar → pendiente, por revisar ·
+ *   azul → recibido, en proceso · violeta → impreso, en lote ·
+ *   cian → en ruta, despachado · verde → entregado, activo ·
+ *   rojo → cancelado, rechazado, con error
+ */
+export type Tono = "neutro" | "ambar" | "verde" | "azul" | "violeta" | "cian" | "rojo";
 
 // ---------- Indicador ----------
 
@@ -84,8 +92,27 @@ export function TarjetaKpi({
 
 // ---------- Pastilla ----------
 
-export function Pastilla({ tono = "neutro", children }: { tono?: Tono; children: ReactNode }) {
-  return <span className={`pastilla ${tono}`}>{children}</span>;
+/**
+ * El estado de un registro. `suave` (por defecto) es punto + texto sobre fondo
+ * suave; `punto` es solo punto + texto, para un segundo estado en la misma fila
+ * (p. ej. «Despacho» junto a «Estado») sin llenar la tabla de color.
+ */
+export function Pastilla({
+  tono = "neutro",
+  variante = "suave",
+  title,
+  children,
+}: {
+  tono?: Tono;
+  variante?: "suave" | "punto";
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={`pastilla ${tono}${variante === "punto" ? " pastilla--punto" : ""}`} title={title}>
+      {children}
+    </span>
+  );
 }
 
 // ---------- Estado vacío ----------
@@ -95,14 +122,17 @@ export function EstadoVacio({
   titulo,
   texto,
   accion,
+  tono = "neutro",
 }: {
   icono: ReactNode;
   titulo: string;
   texto: string;
   accion?: ReactNode;
+  /** `error`: la consulta falló (ícono en rojo y anunciado al lector de pantalla). */
+  tono?: "neutro" | "error";
 }) {
   return (
-    <div className="gestion-vacio">
+    <div className={`gestion-vacio${tono === "error" ? " gestion-vacio--error" : ""}`} role={tono === "error" ? "alert" : undefined}>
       <span className="gestion-vacio-icono" aria-hidden="true">
         {icono}
       </span>

@@ -9,6 +9,7 @@ import { InicioConfiguracion } from "./Inicio";
 import { CATEGORIAS, PESTANAS_ANTIGUAS, type CategoriaConfig } from "./registro";
 import { PendientesContexto } from "./ui";
 import "./configuracion.css";
+import HeroVista from "../../components/HeroVista";
 
 const CLAVE_CONTRAIDO = "kryonx-cfg-menu-contraido";
 
@@ -127,10 +128,10 @@ export function ConfiguracionPage() {
 
   return (
     <PendientesContexto.Provider value={contexto}>
-      <div className="topbar">
-        <div className="cfg-titulo">
-          <h1>Configuración</h1>
-          {itemActual && categoriaActual && (
+      <HeroVista
+        titulo="Configuración"
+        descripcion={
+          itemActual && categoriaActual ? (
             <nav className="cfg-migas" aria-label="Ruta">
               <button type="button" onClick={() => irA(null)}>
                 Inicio
@@ -142,9 +143,11 @@ export function ConfiguracionPage() {
               <span aria-hidden>/</span>
               <span aria-current="page">{itemActual.titulo}</span>
             </nav>
-          )}
-        </div>
-      </div>
+          ) : (
+            "Tu negocio, la tienda, sus contenidos y las reglas con las que opera el panel."
+          )
+        }
+      />
 
       <div className={`contenido cfg ${contraido ? "cfg--contraido" : ""}`}>
         <aside ref={menuRef} className={`cfg-menu ${menuAbierto ? "abierto" : ""}`}>

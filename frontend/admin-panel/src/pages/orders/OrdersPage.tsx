@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Check,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -13,11 +12,9 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  Search,
   SearchX,
   SquarePen,
   Trash2,
-  TriangleAlert,
   Truck,
   Wallet,
   X,
@@ -36,8 +33,8 @@ import {
   obtenerPedidos,
 } from "../../api/resources";
 import type { DireccionOrden } from "../../hooks/useOrdenTabla";
-import type { Lote, Pedido, Usuario } from "../../types";
-import { extraerMensajeError, formatoFecha, formatoPrecio, tienePermiso } from "../../utils";
+import type { EstadoLogistico, Lote, Pedido, Usuario } from "../../types";
+import { extraerMensajeError, formatoPrecio, tienePermiso } from "../../utils";
 import { alertaError, alertaExito, confirmarEliminar } from "../../utils/alertas";
 import { ColumnPickerButton } from "../../components/ColumnPickerButton";
 import { ThOrdenable } from "../../components/ThOrdenable";
@@ -54,7 +51,20 @@ import {
   Pastilla,
   TarjetaKpi,
   type AccionFila,
+  type Tono,
 } from "../../components/gestion/Gestion";
+import {
+  BarraActualizando,
+  BarraSeleccion,
+  CabeceraTabla,
+  CasillaSeleccion,
+  CeldaFecha,
+  CeldaId,
+  ErrorTabla,
+  FilaMensaje,
+  FilasEsqueleto,
+  PestanasTabla,
+} from "../../components/gestion/Tabla";
 import { fechaISO, hoyISO } from "../../utils/fechas";
 import {
   ETIQUETAS_COMERCIAL,
@@ -67,12 +77,27 @@ import {
   type Periodo,
 } from "./pedidosUi";
 import { Paginacion, usePaginacion } from "../../components/gestion/Paginacion";
-import { BotonFiltros, FilaFiltros, useFiltrosColumna, type DefsFiltros } from "../../components/gestion/FiltrosColumna";
+import { MenuFiltros, useFiltrosColumna, type DefsFiltros } from "../../components/gestion/FiltrosColumna";
+import { AccionRedonda, BarraTabla, BotonExportarExcel, type ColumnaExportable } from "../../components/gestion/BarraTabla";
 import "./pedidos.css";
+import HeroVista from "../../components/HeroVista";
+import { Cargador } from "../../components/cargador/Cargador";
 
 /** Lo que devuelve `obtenerPedidos` como máximo (su `page_size`). */
 /** Lo que trae cada consulta como máximo; la tabla lo pagina. */
 const TOPE_LISTA = 500;
+
+/** Tono de cada punto del despacho (columna «Despacho»). Solo color: el texto
+ *  lo manda el servidor. */
+const TONO_LOGISTICO: Record<EstadoLogistico, Tono> = {
+  RECIBIDO: "neutro",
+  PENDIENTE_PLANIFICACION: "ambar",
+  EN_LOTE: "azul",
+  PREPARADO: "azul",
+  CONFIRMADO: "violeta",
+  EN_RUTA: "cian",
+  ENTREGADO: "verde",
+};
 
 /** Columnas configurables. Las claves no cambian: `useColumnas` guarda en el
  *  navegador cuáles están visibles y en qué orden. */
@@ -80,7 +105,7 @@ const DEFINICIONES_PEDIDOS: Record<
   string,
   { etiqueta: string; clase?: string; render: (p: Pedido) => ReactNode }
 > = {
-  id: { etiqueta: "Pedido", render: (p) => <span className="celda-id">#{p.id}</span> },
+  id: { etiqueta: "Pedido", render: (p) => <CeldaId id={p.id} /> },
   cliente: {
     etiqueta: "Cliente",
     render: (p) =>
@@ -94,11 +119,7 @@ const DEFINICIONES_PEDIDOS: Record<
   },
   fecha: {
     etiqueta: "Fecha",
-    render: (p) => (
-      <time className="celda-fecha" dateTime={p.fecha_pedido} title={formatoFecha(p.fecha_pedido)}>
-        {fechaISO(p.fecha_pedido, true)}
-      </time>
-    ),
+    render: (p) => <CeldaFecha iso={p.fecha_pedido} />,
   },
   // `num_items` cuenta LÍNEAS del pedido (productos distintos), no unidades.
   items: {
@@ -126,11 +147,15 @@ const DEFINICIONES_PEDIDOS: Record<
   // manda `logistica` y la celda lo dice en vez de quedarse en blanco.
   logistica: {
     etiqueta: "Despacho",
+    // Segundo estado de la fila: variante «punto» (sin fondo) para que no
+    // compita con la pastilla de «Estado».
     render: (p) =>
       p.logistica ? (
-        <span className={`celda-logistica estado-${p.logistica.estado.toLowerCase()}`} title={p.logistica.etiqueta}>
-          {p.logistica.etiqueta}
-          {p.logistica.lote_numero ? <small> · lote #{p.logistica.lote_numero}</small> : null}
+        <span className="celda-logistica">
+          <Pastilla tono={TONO_LOGISTICO[p.logistica.estado] ?? "neutro"} variante="punto" title={p.logistica.etiqueta}>
+            {p.logistica.etiqueta}
+          </Pastilla>
+          {p.logistica.lote_numero ? <span className="celda-sub">Lote #{p.logistica.lote_numero}</span> : null}
         </span>
       ) : (
         <span className="celda-tenue">—</span>
@@ -161,6 +186,25 @@ const FILTROS_PEDIDOS: DefsFiltros<Pedido> = {
     opciones: Object.entries(ETIQUETAS_COMERCIAL).map(([valor, etiqueta]) => ({ valor, etiqueta })),
   },
   logistica: { tipo: "texto", valor: (p) => p.logistica?.etiqueta ?? "" },
+};
+
+/** Valor de cada columna en el Excel: el dato en sí, sin el formato visual de la celda. */
+const EXPORTAR_PEDIDOS: Record<string, Omit<ColumnaExportable<Pedido>, "clave" | "etiqueta">> = {
+  id: { tipo: "numero", valor: (p) => p.id },
+  cliente: { valor: (p) => p.cliente_nombre ?? "Sin cliente" },
+  fecha: { valor: (p) => fechaISO(p.fecha_pedido, true) },
+  items: { tipo: "numero", valor: (p) => p.num_items },
+  total: { tipo: "moneda", valor: (p) => parseFloat(p.total_pedido) || 0 },
+  estado: {
+    valor: (p) =>
+      p.comercial
+        ? p.comercial.etiqueta || ETIQUETAS_COMERCIAL[p.comercial.estado] || p.comercial.estado
+        : ETIQUETAS_ESTADO[p.estado] ?? p.estado,
+  },
+  logistica: {
+    valor: (p) =>
+      p.logistica ? p.logistica.etiqueta + (p.logistica.lote_numero ? ` · lote #${p.logistica.lote_numero}` : "") : "",
+  },
 };
 
 const EXTRACTORES_PEDIDOS: ExtractoresOrden<Pedido> = {
@@ -208,7 +252,6 @@ interface TablaPedidosProps {
   onImprimir: (id: number) => void;
   onEntregar: (id: number) => void;
   onEliminar: (id: number) => void;
-  filtros: { abiertos: boolean; valores: Record<string, string>; onCambiar: (clave: string, valor: string) => void };
 }
 
 function TablaPedidos({
@@ -232,12 +275,12 @@ function TablaPedidos({
   onImprimir,
   onEntregar,
   onEliminar,
-  filtros,
 }: TablaPedidosProps) {
   const idsVisibles = lista.map((p) => p.id);
   const todosSeleccionados = idsVisibles.length > 0 && idsVisibles.every((id) => seleccion.has(id));
   const algunoSeleccionado = idsVisibles.some((id) => seleccion.has(id));
   const columnas = 2 + columnasVisibles.length;
+  const hayFilas = lista.length > 0;
   // Sin filas, la tabla no impone su ancho mínimo: el aviso queda centrado
   // en pantalla y no en un carril de 760px que en móvil se sale de la vista.
   const sinFilas = !cargando && (Boolean(error) || lista.length === 0);
@@ -292,26 +335,23 @@ function TablaPedidos({
   }
 
   return (
+    <>
+    <BarraActualizando activa={cargando && hayFilas} />
     <div
-      className={`tabla-scroll gestion-tabla-scroll ${cargando && lista.length > 0 ? "actualizando" : ""}`}
+      className={`tabla-scroll gestion-tabla-scroll ${cargando && hayFilas ? "actualizando" : ""}`}
       aria-busy={cargando}
     >
       <table className={`gestion-tabla ${sinFilas ? "sin-filas" : ""}`}>
         <thead>
           <tr>
             <th className="col-check">
-              <label className="check-area">
-                <input
-                  type="checkbox"
-                  checked={todosSeleccionados}
-                  disabled={cargando || lista.length === 0}
-                  ref={(el) => {
-                    if (el) el.indeterminate = !todosSeleccionados && algunoSeleccionado;
-                  }}
-                  onChange={() => onToggleTodos(idsVisibles)}
-                  aria-label="Seleccionar todos los pedidos listados"
-                />
-              </label>
+              <CasillaSeleccion
+                marcada={todosSeleccionados}
+                indeterminada={algunoSeleccionado}
+                disabled={cargando || !hayFilas}
+                onCambiar={() => onToggleTodos(idsVisibles)}
+                etiqueta="Seleccionar todos los pedidos listados"
+              />
             </th>
             {columnasVisibles.map((clave) => (
               <ThOrdenable
@@ -329,45 +369,16 @@ function TablaPedidos({
               <span className="sr-only">Acciones</span>
             </th>
           </tr>
-          {filtros.abiertos && (
-            <FilaFiltros
-              columnas={columnasVisibles}
-              defs={FILTROS_PEDIDOS}
-              etiquetas={ETIQUETAS_PEDIDOS}
-              valores={filtros.valores}
-              onCambiar={filtros.onCambiar}
-              antes={1}
-            />
-          )}
         </thead>
         <tbody>
-          {cargando && lista.length === 0 ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <tr key={i} className="fila-esqueleto">
-                <td colSpan={columnas}>
-                  <div className="skeleton-line skeleton-shimmer en-celda" style={{ width: `${72 - i * 8}%` }} />
-                </td>
-              </tr>
-            ))
+          {cargando && !hayFilas ? (
+            <FilasEsqueleto columnas={columnasVisibles.length} casilla acciones />
           ) : error ? (
-            <tr className="fila-vacia">
-              <td colSpan={columnas}>
-                <EstadoVacio
-                  icono={<TriangleAlert size={20} />}
-                  titulo="No se pudieron cargar los pedidos"
-                  texto={error}
-                  accion={
-                    <button type="button" className="btn secundario sm" onClick={onReintentar}>
-                      <RefreshCw size={14} /> Reintentar
-                    </button>
-                  }
-                />
-              </td>
-            </tr>
-          ) : lista.length === 0 ? (
-            <tr className="fila-vacia">
-              <td colSpan={columnas}>{vacio}</td>
-            </tr>
+            <FilaMensaje colSpan={columnas}>
+              <ErrorTabla titulo="No se pudieron cargar los pedidos" mensaje={error} onReintentar={onReintentar} />
+            </FilaMensaje>
+          ) : !hayFilas ? (
+            <FilaMensaje colSpan={columnas}>{vacio}</FilaMensaje>
           ) : (
             lista.map((p) => {
               const marcado = seleccion.has(p.id);
@@ -375,14 +386,11 @@ function TablaPedidos({
               return (
                 <tr key={p.id} className={marcado ? "seleccionada" : ""}>
                   <td className="col-check">
-                    <label className="check-area">
-                      <input
-                        type="checkbox"
-                        checked={marcado}
-                        onChange={() => toggle(p.id)}
-                        aria-label={`Seleccionar pedido #${p.id}`}
-                      />
-                    </label>
+                    <CasillaSeleccion
+                      marcada={marcado}
+                      onCambiar={() => toggle(p.id)}
+                      etiqueta={`Seleccionar pedido #${p.id}`}
+                    />
                   </td>
                   {columnasVisibles.map((clave) => (
                     <td key={clave} className={DEFINICIONES_PEDIDOS[clave].clase}>
@@ -399,6 +407,7 @@ function TablaPedidos({
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -442,6 +451,8 @@ export function OrdersPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
+  /** Si ya llegó alguna respuesta de la lista: antes de eso, la carga es la inicial. */
+  const [listaRecibida, setListaRecibida] = useState(false);
 
 
   const [lotes, setLotes] = useState<Lote[] | null>(null);
@@ -506,7 +517,10 @@ export function OrdersPage() {
           setError(extraerMensajeError(err, "Revisa tu conexión e inténtalo de nuevo."));
         })
         .finally(() => {
-          if (turno === turnoLista.current) setCargando(false);
+          if (turno === turnoLista.current) {
+            setCargando(false);
+            setListaRecibida(true);
+          }
         });
     }, 300);
     return () => clearTimeout(t);
@@ -641,25 +655,6 @@ export function OrdersPage() {
   // Entregar un pedido ya entregado no es una acción válida: se envían solo
   // los que faltan, y si no falta ninguno el botón no se ofrece.
   const entregables = [...seleccion].filter((id) => conocidos.current.get(id)?.estado !== "ENTREGADO");
-
-  // La barra se oculta con una transición; mientras se va, conserva la última
-  // cifra en vez de pasar a "0 pedidos".
-  const ultimaCantidad = useRef(0);
-  if (seleccion.size > 0) ultimaCantidad.current = seleccion.size;
-  const cantidadBarra = seleccion.size || ultimaCantidad.current;
-  const barraVisible = vista !== "lotes" && seleccion.size > 0;
-  const barraRef = useRef<HTMLDivElement>(null);
-  const ultimaCantidadLotes = useRef(0);
-  if (seleccionLotes.size > 0) ultimaCantidadLotes.current = seleccionLotes.size;
-  const cantidadBarraLotes = seleccionLotes.size || ultimaCantidadLotes.current;
-  const barraLotesVisible = vista === "lotes" && seleccionLotes.size > 0;
-  const barraLotesRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (barraRef.current) barraRef.current.inert = !barraVisible;
-  }, [barraVisible]);
-  useLayoutEffect(() => {
-    if (barraLotesRef.current) barraLotesRef.current.inert = !barraLotesVisible;
-  }, [barraLotesVisible]);
 
   // ---------- Acciones ----------
 
@@ -938,238 +933,257 @@ export function OrdersPage() {
     onImprimir: imprimir,
     onEntregar: entregarUno,
     onEliminar: eliminar,
-    filtros: {
-      abiertos: filtros.abiertos,
-      valores: filtros.valores,
-      onCambiar: (clave: string, valor: string) => {
-        filtros.cambiar(clave, valor);
-        setKpiPulsado(null);
-      },
-    },
   };
+
+  // Carga inicial: solo el cargador, centrado, hasta la primera respuesta de
+  // la lista. Es una sola consulta sin avance medible: indeterminado.
+  if (cargando && !listaRecibida && vista !== "lotes") {
+    return (
+      <Cargador
+        variante="modulo"
+        icono={ClipboardList}
+        titulo="Cargando pedidos"
+        descripcion="Consultamos los pedidos del periodo seleccionado."
+        etapa="Sincronizando información"
+      />
+    );
+  }
 
   return (
     <>
-      <div className="topbar gestion-topbar">
-        <div className="gestion-titulo">
-          <h1>Pedidos</h1>
-          <p>Gestiona pedidos, entregas y facturación desde un solo lugar</p>
-        </div>
-        <div className="gestion-topbar-acciones">
-          <button
-            type="button"
-            className="btn secundario sm gestion-actualizar"
-            onClick={recargarListados}
-            disabled={actualizando}
-          >
-            <RefreshCw size={14} className={actualizando ? "girando" : ""} />
-            Actualizar
-          </button>
-          {puedeRegistrar && (
-            <button type="button" className="btn primario sm" onClick={() => setRegistrando(true)}>
-              <Plus size={15} /> Registrar pedido
-            </button>
-          )}
-          {puedeDespachar && (
-            <button
-              type="button"
-              className={`btn sm ${puedeRegistrar ? "secundario" : "primario"}`}
-              onClick={() => setCreandoLote(true)}
-            >
-              <Truck size={15} /> Crear lote de despacho
-            </button>
-          )}
-        </div>
-      </div>
+      <HeroVista
+        titulo="Pedidos"
+        kpis={
+          <div className="kpis-gestion">
+            <TarjetaKpi
+              tono="neutro"
+              icono={<ClipboardList size={18} />}
+              etiqueta="Total pedidos"
+              valor={kpis ? kpis.total.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "total"}
+              descripcion="Ver todos los pedidos"
+              onClick={() => aplicarKpi("total")}
+            />
+            <TarjetaKpi
+              tono="ambar"
+              icono={<Clock size={18} />}
+              etiqueta="Pendientes"
+              valor={kpis ? kpis.pendientes.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "pendientes"}
+              descripcion="Ver los pedidos pendientes"
+              onClick={() => aplicarKpi("pendientes")}
+            />
+            <TarjetaKpi
+              tono="verde"
+              icono={<CheckCircle2 size={18} />}
+              etiqueta="Entregados hoy"
+              valor={kpis ? kpis.entregadosHoy.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "entregados"}
+              descripcion="Ver los pedidos de hoy ya entregados"
+              onClick={() => aplicarKpi("entregados")}
+            />
+            <TarjetaKpi
+              tono="azul"
+              icono={<Wallet size={18} />}
+              etiqueta="Facturado hoy"
+              valor={kpis ? formatoPrecio(kpis.facturadoHoy) : null}
+              activa={kpiActivo === "facturado"}
+              descripcion="Ver los pedidos entregados hoy que suman este valor"
+              onClick={() => aplicarKpi("facturado")}
+            />
+            <TarjetaKpi
+              tono="violeta"
+              icono={<Layers size={18} />}
+              etiqueta="Lotes generados"
+              valor={kpis ? kpis.lotes.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "lotes"}
+              descripcion="Ver los lotes de impresión y entrega"
+              onClick={() => aplicarKpi("lotes")}
+            />
+          </div>
+        }
+        descripcion="Gestiona pedidos, entregas y facturación desde un solo lugar"
+      />
 
       <div className="contenido gestion-vista">
-        <div className="kpis-gestion">
-          <TarjetaKpi
-            tono="neutro"
-            icono={<ClipboardList size={18} />}
-            etiqueta="Total pedidos"
-            valor={kpis ? kpis.total.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "total"}
-            descripcion="Ver todos los pedidos"
-            onClick={() => aplicarKpi("total")}
-          />
-          <TarjetaKpi
-            tono="ambar"
-            icono={<Clock size={18} />}
-            etiqueta="Pendientes"
-            valor={kpis ? kpis.pendientes.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "pendientes"}
-            descripcion="Ver los pedidos pendientes"
-            onClick={() => aplicarKpi("pendientes")}
-          />
-          <TarjetaKpi
-            tono="verde"
-            icono={<CheckCircle2 size={18} />}
-            etiqueta="Entregados hoy"
-            valor={kpis ? kpis.entregadosHoy.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "entregados"}
-            descripcion="Ver los pedidos de hoy ya entregados"
-            onClick={() => aplicarKpi("entregados")}
-          />
-          <TarjetaKpi
-            tono="azul"
-            icono={<Wallet size={18} />}
-            etiqueta="Facturado hoy"
-            valor={kpis ? formatoPrecio(kpis.facturadoHoy) : null}
-            activa={kpiActivo === "facturado"}
-            descripcion="Ver los pedidos entregados hoy que suman este valor"
-            onClick={() => aplicarKpi("facturado")}
-          />
-          <TarjetaKpi
-            tono="violeta"
-            icono={<Layers size={18} />}
-            etiqueta="Lotes generados"
-            valor={kpis ? kpis.lotes.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "lotes"}
-            descripcion="Ver los lotes de impresión y entrega"
-            onClick={() => aplicarKpi("lotes")}
-          />
-        </div>
 
         <section className="panel gestion-modulo" aria-label="Pedidos, lotes e historial">
-          <div className="gestion-modulo-cab">
-            <div className="gestion-tabs" role="tablist" aria-label="Vista">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vista === "hoy"}
-                className={vista === "hoy" ? "activo" : ""}
-                onClick={() => setVista("hoy")}
-              >
-                <ClipboardList size={15} /> Pedidos de hoy
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vista === "lotes"}
-                className={vista === "lotes" ? "activo" : ""}
-                onClick={() => setVista("lotes")}
-              >
-                <Layers size={15} /> Lotes
-                {kpis && <span className="gestion-tab-num">{kpis.lotes}</span>}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vista === "historial"}
-                className={vista === "historial" ? "activo" : ""}
-                onClick={() => setVista("historial")}
-              >
-                <History size={15} /> Historial
-              </button>
-            </div>
-            {vista !== "lotes" && (
-              <p className="gestion-meta" aria-live="polite">
-                {cargando ? (
-                  "Cargando…"
-                ) : error ? null : (
-                  <>
-                    <strong>{pedidos.length >= TOPE_LISTA ? `${TOPE_LISTA}+` : pedidos.length}</strong>{" "}
-                    pedido{pedidos.length === 1 ? "" : "s"} · {nombrePeriodo}
-                    {/* El estado que viaja al servidor no tiene filtro visible: lo
-                        fijan los indicadores, así que se nombra aquí. */}
-                    {estado ? ` · solo ${(ETIQUETAS_ESTADO[estado] ?? estado).toLowerCase()}` : ""}
-                  </>
-                )}
-              </p>
-            )}
-          </div>
-
-          {vista !== "lotes" && (
-            <>
-              <div className="gestion-toolbar">
-                <div className="buscador gestion-buscador">
-                  <Search size={16} />
-                  <input
-                    type="search"
-                    placeholder="Buscar por número de pedido o cliente…"
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                    aria-label="Buscar pedidos"
-                  />
-                  {cargando && busqueda ? (
-                    <Loader2 size={15} className="gestion-buscador-fin girando" aria-hidden="true" />
-                  ) : (
-                    busqueda && (
-                      <button
-                        type="button"
-                        className="gestion-buscador-fin gestion-buscador-limpiar"
-                        onClick={() => setBusqueda("")}
-                        aria-label="Borrar búsqueda"
-                      >
-                        <X size={14} />
-                      </button>
-                    )
+          {/* Zona A (pestañas) y zona C (acciones principales). Las herramientas
+              van debajo, en la barra del buscador. */}
+          <CabeceraTabla
+            navegacion={
+              <PestanasTabla<Vista>
+                etiqueta="Vista"
+                activa={vista}
+                onCambiar={setVista}
+                pestanas={[
+                  { clave: "hoy", etiqueta: "Pedidos de hoy", icono: ClipboardList },
+                  { clave: "lotes", etiqueta: "Lotes", icono: Layers, contador: kpis?.lotes },
+                  { clave: "historial", etiqueta: "Historial", icono: History },
+                ]}
+              />
+            }
+            acciones={
+              (puedeDespachar || puedeRegistrar) && (
+                <>
+                  {puedeDespachar && (
+                    <AccionRedonda
+                      icono={Truck}
+                      etiqueta="Crear lote"
+                      ariaLabel="Crear lote de despacho"
+                      onClick={() => setCreandoLote(true)}
+                      primaria={!puedeRegistrar}
+                    />
                   )}
-                </div>
-                {vista === "historial" && (
-                  <select
-                    className={`select-filtro ${periodo !== "anteriores" ? "con-valor" : ""}`}
-                    value={periodo}
-                    onChange={(e) => setPeriodo(e.target.value as Periodo)}
-                    aria-label="Filtrar el historial por fecha"
-                  >
-                    {OPCIONES_PERIODO.map((o) => (
-                      <option key={o.valor} value={o.valor}>
-                        {o.etiqueta}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {vista === "historial" && periodo === "rango" && (
-                  <div className="gestion-rango">
-                    <input
-                      type="date"
-                      value={rangoDesde}
-                      max={rangoHasta || undefined}
-                      onChange={(e) => setRangoDesde(e.target.value)}
-                      aria-label="Desde"
-                    />
-                    <span aria-hidden="true">–</span>
-                    <input
-                      type="date"
-                      value={rangoHasta}
-                      min={rangoDesde || undefined}
-                      onChange={(e) => setRangoHasta(e.target.value)}
-                      aria-label="Hasta"
-                    />
-                  </div>
-                )}
-                {hayFiltros && (
-                  <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
-                    <X size={14} /> Limpiar filtros
-                  </button>
-                )}
-                <BotonFiltros abiertos={filtros.abiertos} activos={filtros.activos} onAlternar={filtros.alternar} />
+                  {puedeRegistrar && (
+                    <AccionRedonda icono={Plus} etiqueta="Registrar pedido" onClick={() => setRegistrando(true)} primaria />
+                  )}
+                </>
+              )
+            }
+          />
+
+          {/* Zona B: el buscador y, a la derecha, las herramientas. Actualizar
+              se ve en todas las pestañas. */}
+          <BarraTabla
+            busqueda={
+              vista !== "lotes"
+                ? {
+                    valor: busqueda,
+                    onCambiar: setBusqueda,
+                    placeholder: "Buscar por número de pedido o cliente…",
+                    etiqueta: "Buscar pedidos",
+                    buscando: cargando && Boolean(busqueda),
+                  }
+                : undefined
+            }
+            izquierda={
+              vista !== "lotes" &&
+              hayFiltros && (
+                <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
+                  <X size={14} /> Limpiar filtros
+                </button>
+              )
+            }
+          >
+            {vista !== "lotes" && (
+              <>
+                <MenuFiltros
+                  columnas={columnasVisibles}
+                  defs={FILTROS_PEDIDOS}
+                  etiquetas={ETIQUETAS_PEDIDOS}
+                  valores={filtros.valores}
+                  onCambiar={(clave, valor) => {
+                    filtros.cambiar(clave, valor);
+                    setKpiPulsado(null);
+                  }}
+                  activos={
+                    filtros.activos + (estado ? 1 : 0) + (vista === "historial" && periodo !== "anteriores" ? 1 : 0)
+                  }
+                  onLimpiar={() => {
+                    setEstado("");
+                    if (vista === "historial") setPeriodo("anteriores");
+                    filtros.limpiar();
+                    setKpiPulsado(null);
+                  }}
+                  antes={
+                    <>
+                      {vista === "historial" && (
+                        <div className="menu-filtros-grupo">
+                          <span className="menu-filtros-titulo">Fecha del historial</span>
+                          <select
+                            className={`select-filtro ${periodo !== "anteriores" ? "con-valor" : ""}`}
+                            value={periodo}
+                            onChange={(e) => setPeriodo(e.target.value as Periodo)}
+                            aria-label="Filtrar el historial por fecha"
+                          >
+                            {OPCIONES_PERIODO.map((o) => (
+                              <option key={o.valor} value={o.valor}>
+                                {o.etiqueta}
+                              </option>
+                            ))}
+                          </select>
+                          {periodo === "rango" && (
+                            <div className="gestion-rango">
+                              <input
+                                type="date"
+                                value={rangoDesde}
+                                max={rangoHasta || undefined}
+                                onChange={(e) => setRangoDesde(e.target.value)}
+                                aria-label="Desde"
+                              />
+                              <span aria-hidden="true">–</span>
+                              <input
+                                type="date"
+                                value={rangoHasta}
+                                min={rangoDesde || undefined}
+                                onChange={(e) => setRangoHasta(e.target.value)}
+                                aria-label="Hasta"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {/* El estado guardado lo fijan los indicadores; aquí se nombra y se puede quitar. */}
+                      {estado && (
+                        <div className="menu-filtros-grupo">
+                          <span className="menu-filtros-titulo">Indicador aplicado</span>
+                          <div className="menu-filtros-opciones">
+                            <button
+                              type="button"
+                              className="activo"
+                              onClick={() => {
+                                setEstado("");
+                                setKpiPulsado(null);
+                              }}
+                              aria-label={`Quitar: solo ${(ETIQUETAS_ESTADO[estado] ?? estado).toLowerCase()}`}
+                            >
+                              Solo {(ETIQUETAS_ESTADO[estado] ?? estado).toLowerCase()} <X size={12} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  }
+                />
                 <ColumnPickerButton
                   estado={columnasEstado}
                   etiquetas={ETIQUETAS_PEDIDOS}
                   onAlternar={alternarColumna}
                   onRestablecer={restablecerColumnas}
+                  redondo
                 />
-              </div>
+                <BotonExportarExcel
+                  titulo={vista === "hoy" ? "Pedidos de hoy" : `Pedidos · ${nombrePeriodo}`}
+                  archivo="pedidos"
+                  columnas={columnasVisibles
+                    .filter((c) => EXPORTAR_PEDIDOS[c])
+                    .map((c) => ({ clave: c, etiqueta: ETIQUETAS_PEDIDOS[c], ...EXPORTAR_PEDIDOS[c] }))}
+                  filas={listaOrdenada}
+                  notas={hayFiltros ? "Lista filtrada, tal como se ve en el panel." : ""}
+                  disabled={cargando}
+                />
+              </>
+            )}
+            <AccionRedonda
+              icono={RefreshCw}
+              etiqueta="Actualizar"
+              ariaLabel="Actualizar pedidos"
+              onClick={recargarListados}
+              disabled={actualizando}
+              girando={actualizando}
+            />
+          </BarraTabla>
 
-              <div ref={barraRef} className={`gestion-seleccion-wrap ${barraVisible ? "visible" : ""}`} aria-hidden={!barraVisible}>
-                <div>
-                  <div className="gestion-seleccion" role="region" aria-label="Acciones de la selección">
-                    <div className="gestion-seleccion-info">
-                      <span className="gestion-seleccion-check" aria-hidden="true">
-                        <Check size={13} strokeWidth={3} />
-                      </span>
-                      <span aria-live="polite">
-                        <strong>{cantidadBarra}</strong> pedido{cantidadBarra === 1 ? "" : "s"} seleccionado
-                        {cantidadBarra === 1 ? "" : "s"}
-                      </span>
-                      <button type="button" className="gestion-seleccion-quitar" onClick={() => setSeleccion(new Set())}>
-                        Quitar selección
-                      </button>
-                    </div>
-                    <div className="gestion-seleccion-acciones">
+          {vista !== "lotes" && (
+            <>
+
+              <BarraSeleccion
+                cantidad={seleccion.size}
+                singular="pedido seleccionado"
+                plural="pedidos seleccionados"
+                onQuitar={() => setSeleccion(new Set())}
+              >
                       {puedeDespachar && (
                         <button type="button" className="btn secundario sm" onClick={() => setCreandoLote(true)}>
                           <Truck size={14} /> Crear lote de despacho
@@ -1211,10 +1225,7 @@ export function OrdersPage() {
                           {eliminandoLote ? "Eliminando…" : "Eliminar"}
                         </button>
                       )}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </BarraSeleccion>
 
               <TablaPedidos
                 {...propsTabla}
@@ -1235,26 +1246,12 @@ export function OrdersPage() {
           )}
 
           {vista === "lotes" && puedeEliminar && (
-            <div
-              ref={barraLotesRef}
-              className={`gestion-seleccion-wrap ${barraLotesVisible ? "visible" : ""}`}
-              aria-hidden={!barraLotesVisible}
+            <BarraSeleccion
+              cantidad={seleccionLotes.size}
+              singular="lote seleccionado"
+              plural="lotes seleccionados"
+              onQuitar={() => setSeleccionLotes(new Set())}
             >
-              <div>
-                <div className="gestion-seleccion" role="region" aria-label="Acciones de la selección">
-                  <div className="gestion-seleccion-info">
-                    <span className="gestion-seleccion-check" aria-hidden="true">
-                      <Check size={13} strokeWidth={3} />
-                    </span>
-                    <span aria-live="polite">
-                      <strong>{cantidadBarraLotes}</strong> lote{cantidadBarraLotes === 1 ? "" : "s"} seleccionado
-                      {cantidadBarraLotes === 1 ? "" : "s"}
-                    </span>
-                    <button type="button" className="gestion-seleccion-quitar" onClick={() => setSeleccionLotes(new Set())}>
-                      Quitar selección
-                    </button>
-                  </div>
-                  <div className="gestion-seleccion-acciones">
                     <button
                       type="button"
                       className="btn peligro sm"
@@ -1264,10 +1261,7 @@ export function OrdersPage() {
                       {eliminandoLotes ? <Loader2 size={14} className="girando" /> : <Trash2 size={14} />}
                       {eliminandoLotes ? "Eliminando…" : "Eliminar"}
                     </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </BarraSeleccion>
           )}
           {vista === "lotes" && (
             <div className="tabla-scroll gestion-tabla-scroll">
@@ -1276,17 +1270,13 @@ export function OrdersPage() {
                   <tr>
                     {puedeEliminar && (
                       <th className="col-check">
-                        <label className="check-area">
-                          <input
-                            type="checkbox"
-                            checked={todosLotesMarcados}
-                            ref={(el) => {
-                              if (el) el.indeterminate = algunLoteMarcado && !todosLotesMarcados;
-                            }}
-                            onChange={alternarTodosLosLotes}
-                            aria-label="Seleccionar todos los lotes de esta página"
-                          />
-                        </label>
+                        <CasillaSeleccion
+                          marcada={todosLotesMarcados}
+                          indeterminada={algunLoteMarcado}
+                          disabled={!lotes || lotes.length === 0}
+                          onCambiar={alternarTodosLosLotes}
+                          etiqueta="Seleccionar todos los lotes de esta página"
+                        />
                       </th>
                     )}
                     <th>Lote</th>
@@ -1302,60 +1292,40 @@ export function OrdersPage() {
                 </thead>
                 <tbody>
                   {lotes === null && !errorLotes ? (
-                    Array.from({ length: 3 }).map((_, i) => (
-                      <tr key={i} className="fila-esqueleto">
-                        <td colSpan={puedeEliminar ? 8 : 7}>
-                          <div className="skeleton-line skeleton-shimmer en-celda" style={{ width: `${70 - i * 10}%` }} />
-                        </td>
-                      </tr>
-                    ))
+                    <FilasEsqueleto columnas={6} filas={3} casilla={puedeEliminar} acciones />
                   ) : errorLotes ? (
-                    <tr className="fila-vacia">
-                      <td colSpan={puedeEliminar ? 8 : 7}>
-                        <EstadoVacio
-                          icono={<TriangleAlert size={20} />}
-                          titulo="No se pudieron cargar los lotes"
-                          texto={errorLotes}
-                          accion={
-                            <button type="button" className="btn secundario sm" onClick={cargarLotes}>
-                              <RefreshCw size={14} /> Reintentar
-                            </button>
-                          }
-                        />
-                      </td>
-                    </tr>
+                    <FilaMensaje colSpan={puedeEliminar ? 8 : 7}>
+                      <ErrorTabla titulo="No se pudieron cargar los lotes" mensaje={errorLotes} onReintentar={cargarLotes} />
+                    </FilaMensaje>
                   ) : lotes && lotes.length === 0 ? (
-                    <tr className="fila-vacia">
-                      <td colSpan={puedeEliminar ? 8 : 7}>
-                        <EstadoVacio
-                          icono={<Layers size={20} />}
-                          titulo="Aún no hay lotes"
-                          texto="Se crea un lote al imprimir o entregar varios pedidos a la vez."
-                        />
-                      </td>
-                    </tr>
+                    <FilaMensaje colSpan={puedeEliminar ? 8 : 7}>
+                      <EstadoVacio
+                        icono={<Layers size={20} />}
+                        titulo="Aún no hay lotes"
+                        texto="Se crea un lote al imprimir o entregar varios pedidos a la vez."
+                      />
+                    </FilaMensaje>
                   ) : (
                     pagLotes.visibles.map((l) => (
                       <tr key={l.id} className={seleccionLotes.has(l.id) ? "seleccionada" : ""}>
                         {puedeEliminar && (
                           <td className="col-check">
-                            <label className="check-area">
-                              <input
-                                type="checkbox"
-                                checked={seleccionLotes.has(l.id)}
-                                onChange={() => alternarLote(l.id)}
-                                aria-label={`Seleccionar lote #${l.id}`}
-                              />
-                            </label>
+                            <CasillaSeleccion
+                              marcada={seleccionLotes.has(l.id)}
+                              onCambiar={() => alternarLote(l.id)}
+                              etiqueta={`Seleccionar lote #${l.id}`}
+                            />
                           </td>
                         )}
                         <td>
-                          <span className="celda-id">#{l.id}</span>
+                          <CeldaId id={l.id} />
                         </td>
                         <td>
                           <Pastilla tono={l.tipo === "ENTREGA" ? "verde" : "azul"}>{l.tipo_display}</Pastilla>
                         </td>
-                        <td className="num">{l.cantidad_pedidos}</td>
+                        <td className="num">
+                          <span className="celda-cifra-suave">{l.cantidad_pedidos.toLocaleString("es-CO")}</span>
+                        </td>
                         <td className="num">
                           <span className="celda-cifra">{formatoPrecio(l.total_lote)}</span>
                         </td>
@@ -1365,9 +1335,7 @@ export function OrdersPage() {
                           </span>
                         </td>
                         <td>
-                          <time className="celda-fecha" dateTime={l.fecha_creacion} title={formatoFecha(l.fecha_creacion)}>
-                            {fechaISO(l.fecha_creacion, true)}
-                          </time>
+                          <CeldaFecha iso={l.fecha_creacion} />
                         </td>
                         <td className="col-acciones">
                           <AccionesFila etiqueta={`Más acciones del lote #${l.id}`} acciones={accionesDeLote(l)} />

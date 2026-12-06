@@ -1,5 +1,7 @@
 import { Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
+import { ShieldCheck } from "lucide-react";
+import { Cargador } from "../components/cargador/Cargador";
 import { ForzarCambioPasswordPage } from "../pages/ForzarCambioPasswordPage";
 import { SinNegocioPage } from "../pages/SinNegocioPage";
 import { tienePermiso } from "../utils";
@@ -9,7 +11,16 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { usuario, cargando, negocios, setUsuario } = useAuth();
 
   if (cargando) {
-    return <div className="pantalla-carga">Cargando…</div>;
+    // Una sola consulta (el perfil) sin avance medible: indeterminado.
+    return (
+      <Cargador
+        variante="pantalla"
+        icono={ShieldCheck}
+        titulo="Preparando tu panel"
+        descripcion="Verificamos tu sesión y tus permisos antes de mostrar la información."
+        etapa="Verificando la sesión"
+      />
+    );
   }
   if (!usuario) {
     return <Navigate to="/login" replace />;

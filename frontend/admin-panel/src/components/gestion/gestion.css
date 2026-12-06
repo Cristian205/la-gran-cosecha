@@ -16,6 +16,7 @@
 
 .gestion-vista,
 .gestion-topbar,
+.hero-vista,
 .menu-fila {
   --p-linea: color-mix(in srgb, var(--borde) 72%, transparent);
   --p-linea-suave: color-mix(in srgb, var(--borde) 48%, transparent);
@@ -42,7 +43,8 @@
 @keyframes gestion-girar { to { transform: rotate(360deg); } }
 
 .gestion-vista .btn,
-.gestion-topbar .btn {
+.gestion-topbar .btn,
+.hero-vista .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -50,9 +52,11 @@
   transition: background var(--p-dur) ease, color var(--p-dur) ease, opacity var(--p-dur) ease;
 }
 .gestion-vista .btn.sm,
-.gestion-topbar .btn.sm { min-height: 34px; padding: 0.4rem 0.8rem; }
+.gestion-topbar .btn.sm,
+.hero-vista .btn.sm { min-height: 34px; padding: 0.4rem 0.8rem; }
 .gestion-vista .btn.secundario:hover:not(:disabled),
-.gestion-topbar .btn.secundario:hover:not(:disabled) {
+.gestion-topbar .btn.secundario:hover:not(:disabled),
+.hero-vista .btn.secundario:hover:not(:disabled) {
   background: color-mix(in srgb, var(--gris-claro) 70%, var(--borde));
 }
 
@@ -380,37 +384,94 @@
 .gestion-seleccion-quitar:hover { color: var(--dark); background: var(--gris-claro); }
 .gestion-seleccion-acciones { display: flex; gap: 0.4rem; }
 
-/* ---------- 5. Tabla ---------- */
+/* ---------- 5. Tabla (sistema de tablas administrativas) ----------
+   Encabezado: superficie apenas diferenciada, .76rem/600 sin mayúsculas,
+   alineado igual que su columna (texto a la izquierda, cifras a la derecha).
+   Filas: 52px de alto mínimo, divisor sutil, hover discreto y cifras
+   tabulares. La columna de acciones queda fija a la derecha si la tabla
+   se desplaza en horizontal. */
 .gestion-tabla-scroll {
   border-top: 1px solid var(--p-linea);
   transition: opacity var(--p-dur) ease;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--gris) 35%, transparent) transparent;
 }
-.gestion-tabla-scroll.actualizando { opacity: 0.6; }
-/* Ancho mínimo solo donde de verdad no cabe (tableta y móvil): en escritorio la
-   tabla se ajusta a su carril, sin scroll horizontal. */
+.gestion-tabla-scroll.actualizando { opacity: 0.72; }
+/* Las columnas no se aprietan por debajo de lo legible: si no caben, la tabla
+   se desplaza en su carril (con la casilla y las acciones fijas). */
+.gestion-tabla { min-width: 720px; }
 @media (max-width: 900px) { .gestion-tabla { min-width: 760px; } }
 .gestion-tabla.sin-filas { min-width: 0; }
 .gestion-tabla th,
-.gestion-tabla td { padding: 0.55rem 0.65rem; font-size: 0.875rem; vertical-align: middle; }
-.gestion-tabla thead th {
-  padding-top: 0.6rem;
-  padding-bottom: 0.6rem;
-  background: color-mix(in srgb, var(--gris-claro) 45%, var(--superficie));
-  border-bottom: 1px solid var(--p-linea);
-  color: var(--gris);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.gestion-tabla td {
+  padding: 0.7rem 0.85rem;
+  font-size: 0.86rem;
+  text-align: left;
+  vertical-align: middle;
 }
-.gestion-tabla thead th.th-ordenable:hover { color: var(--dark); }
+.gestion-tabla td { color: var(--dark); font-variant-numeric: tabular-nums; }
+.gestion-tabla thead th {
+  padding-top: 0.62rem;
+  padding-bottom: 0.62rem;
+  background: var(--tabla-cab-fondo, color-mix(in srgb, var(--gris-claro) 55%, var(--superficie)));
+  border-bottom: 1px solid var(--p-linea);
+  color: color-mix(in srgb, var(--dark) 72%, var(--gris));
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+}
+.gestion-tabla .th-ordenable span { justify-content: flex-start; gap: 0.35rem; }
+.gestion-tabla thead th.th-ordenable { transition: color var(--p-dur) ease, background var(--p-dur) ease; }
+.gestion-tabla thead th.th-ordenable:hover { color: var(--dark); background: color-mix(in srgb, var(--gris-claro) 85%, var(--superficie)); }
+.gestion-tabla thead th.th-ordenable:focus-visible { outline: 2px solid var(--verde-500); outline-offset: -2px; }
+.gestion-tabla thead th[aria-sort="ascending"],
+.gestion-tabla thead th[aria-sort="descending"] { color: var(--dark); }
+/* El orden se insinúa: la flecha inactiva solo aparece al pasar el mouse. */
+.gestion-tabla .th-orden-inactivo { opacity: 0; transition: opacity var(--p-dur) ease; }
+.gestion-tabla .th-ordenable:hover .th-orden-inactivo,
+.gestion-tabla .th-ordenable:focus-visible .th-orden-inactivo { opacity: 0.45; }
+.gestion-tabla .th-orden-activo { color: var(--verde-texto); }
+.gestion-tabla .th-orden-agarre { opacity: 0; transition: opacity var(--p-dur) ease; }
+.gestion-tabla .th-ordenable:hover .th-orden-agarre { opacity: 0.5; }
+
 .gestion-tabla tbody tr { border-top: 1px solid var(--p-linea-suave); transition: background var(--p-dur) ease; }
 .gestion-tabla tbody tr:first-child { border-top: 0; }
+.gestion-tabla tbody td { height: 52px; }
 .gestion-tabla tbody tr:hover { background: var(--p-hover); }
 .gestion-tabla tbody tr.seleccionada { background: var(--p-seleccion); }
+.gestion-tabla tbody tr.seleccionada > td:first-child { box-shadow: inset 3px 0 0 var(--verde-500); }
 .gestion-tabla tbody tr.fila-vacia:hover,
 .gestion-tabla tbody tr.fila-esqueleto:hover { background: none; }
-.gestion-tabla tbody tr.fila-esqueleto td { padding-top: 1.05rem; padding-bottom: 1.05rem; }
+.gestion-tabla tbody tr.fila-vacia td { height: auto; }
+
+/* Filas esqueleto: la forma de la tabla mientras llega la primera respuesta. */
+.esqueleto-barra { display: block; height: 10px; max-width: 180px; border-radius: 6px; }
+.esqueleto-casilla { display: block; width: 16px; height: 16px; margin: 0 auto; border-radius: 5px; }
+.esqueleto-acciones { display: inline-flex; gap: 0.35rem; justify-content: flex-end; width: 100%; }
+.esqueleto-acciones span { width: 30px; height: 30px; border-radius: 50%; }
+
+/* Actualización con registros a la vista: una línea fina, no un cargador. */
+.tabla-actualizando {
+  position: relative;
+  z-index: 2;
+  height: 2px;
+  margin-bottom: -2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.tabla-actualizando.activa { opacity: 1; }
+.tabla-actualizando span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  border-radius: 999px;
+  background: var(--verde-500);
+}
+.tabla-actualizando.activa span { animation: tabla-actualizando 1.3s ease-in-out infinite; }
+@keyframes tabla-actualizando { from { left: -34%; } to { left: 100%; } }
 
 /* La casilla: un área táctil de 40px aunque el control mida 16. */
 .gestion-tabla .col-check { width: 1%; padding: 0 0 0 0.6rem; }
@@ -419,8 +480,11 @@
   place-items: center;
   width: 40px;
   height: 40px;
+  border-radius: 9px;
   cursor: pointer;
+  transition: background var(--p-dur) ease;
 }
+.check-area:hover { background: color-mix(in srgb, var(--verde-500) 8%, transparent); }
 .check-area input {
   width: 16px;
   height: 16px;
@@ -428,40 +492,54 @@
   accent-color: var(--verde-500);
   cursor: pointer;
 }
+.check-area input:focus-visible { outline: 2px solid var(--verde-500); outline-offset: 2px; }
 .check-area input:disabled { cursor: default; }
+.check-area:has(input:disabled):hover { background: none; }
 
 /* `relative` ancla el texto oculto del encabezado dentro del carril de la
    tabla; sin él se posicionaba contra la página y la ensanchaba en móvil. */
 .gestion-tabla .col-acciones { position: relative; width: 1%; text-align: right; }
-.gestion-tabla .col-acciones .acciones { justify-content: flex-end; gap: 0.3rem; }
+.gestion-tabla .col-acciones .acciones { justify-content: flex-end; gap: 0.3rem; flex-wrap: nowrap; }
+
+/* ---------- Acciones por registro ----------
+   Mismo tamaño (32px), forma (círculo), tooltip y código de color en todas
+   las tablas. El color va en el ícono y en un fondo muy suave; el borde y el
+   tinte completo aparecen al pasar el mouse, para no saturar la tabla. */
 .gestion-tabla .btn-icon {
   width: 32px;
   height: 32px;
   border-color: transparent;
   background: transparent;
+  transition: background var(--p-dur) ease, color var(--p-dur) ease, border-color var(--p-dur) ease, transform 0.1s ease;
 }
+.gestion-tabla .btn-icon:hover:not(:disabled) { transform: none; }
 .gestion-tabla tr:hover .btn-icon,
 .gestion-tabla .btn-icon:focus-visible,
-.gestion-tabla .btn-icon.abierto { border-color: var(--p-linea); background: var(--superficie); }
+.gestion-tabla .btn-icon.abierto { border-color: var(--p-linea); background: var(--superficie); color: var(--dark); }
 .gestion-tabla .btn-icon:focus-visible { outline: 2px solid var(--verde-500); outline-offset: 1px; }
-/* Las acciones con tono (ver, editar, eliminar…) no se apagan dentro de la
-   tabla: su color es lo que permite distinguirlas de un vistazo. */
+.gestion-tabla .btn-icon:active:not(:disabled) { transform: scale(0.94); }
 .gestion-tabla .btn-icon:is(.ver, .editar, .exito, .info, .copiar, .peligro),
 .gestion-tabla tr:hover .btn-icon:is(.ver, .editar, .exito, .info, .copiar, .peligro) {
   color: var(--tono-texto);
-  background: color-mix(in srgb, var(--tono-claro) 70%, var(--superficie));
-  border-color: color-mix(in srgb, var(--tono-texto) 25%, transparent);
+  background: color-mix(in srgb, var(--tono-claro) 45%, transparent);
+  border-color: transparent;
 }
-.gestion-tabla .btn-icon:is(.ver, .editar, .exito, .info, .copiar, .peligro):hover:not(:disabled) {
+.gestion-tabla .btn-icon:is(.ver, .editar, .exito, .info, .copiar, .peligro):hover:not(:disabled),
+.gestion-tabla .btn-icon:is(.ver, .editar, .exito, .info, .copiar, .peligro):focus-visible {
   background: var(--tono-claro);
-  border-color: color-mix(in srgb, var(--tono-texto) 45%, transparent);
+  border-color: color-mix(in srgb, var(--tono-texto) 35%, transparent);
 }
+.gestion-tabla .btn-icon:disabled,
+.gestion-tabla tr:hover .btn-icon:disabled { opacity: 0.4; cursor: not-allowed; }
 
+/* ---------- Celdas ---------- */
 .celda-id {
   font-weight: 700;
   color: var(--dark);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.005em;
 }
+.celda-id-marca { margin-right: 1px; font-weight: 600; color: var(--gris); opacity: 0.75; }
 .celda-nombre {
   display: inline-block;
   max-width: 260px;
@@ -472,7 +550,8 @@
   color: var(--dark);
 }
 .celda-tenue { color: var(--gris); }
-.celda-fecha { color: var(--gris); font-variant-numeric: tabular-nums; }
+.celda-fecha { display: inline-flex; align-items: baseline; gap: 0.45rem; color: var(--dark); font-variant-numeric: tabular-nums; }
+.celda-fecha-hora { font-size: 0.78rem; color: var(--gris); }
 .celda-cifra-suave { color: var(--dark); font-variant-numeric: tabular-nums; }
 .celda-texto-largo {
   display: inline-block;
@@ -482,37 +561,51 @@
   vertical-align: bottom;
   color: var(--dark);
 }
-.celda-cifra { font-weight: 700; color: var(--dark); font-variant-numeric: tabular-nums; }
-/* Pastilla: punto + texto sobre fondo suave. Tonos semánticos, nunca uno
-   distinto por elemento sin razón. */
+.celda-cifra { font-weight: 700; color: var(--dark); font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+/* Dato secundario bajo el principal dentro de la misma celda. */
+.celda-sub { display: block; margin-top: 0.1rem; font-size: 0.74rem; font-weight: 500; color: var(--gris); }
+
+/* ---------- Estados (Pastilla) ----------
+   Un solo lenguaje para el estado de cualquier registro: punto + texto en el
+   color del tono sobre un fondo suave del mismo tono, con un aro apenas
+   visible. Cada módulo elige el tono de cada estado (ver `Tono`). */
 .pastilla {
+  --pastilla-texto: var(--gris);
+  --pastilla-fondo: var(--gris-claro);
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0.2rem 0.6rem 0.2rem 0.5rem;
   border-radius: 999px;
-  background: var(--gris-claro);
-  color: var(--gris);
+  background: var(--pastilla-fondo);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pastilla-texto) 14%, transparent);
+  color: var(--pastilla-texto);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 650;
   line-height: 1.4;
   white-space: nowrap;
 }
 .pastilla::before {
   content: "";
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
-.pastilla.ambar { background: var(--ambar-claro); color: var(--ambar-texto); }
-.pastilla.azul { background: var(--azul-claro); color: var(--azul-texto); }
-.pastilla.violeta { background: var(--morado-claro); color: var(--morado-texto); }
-.pastilla.verde { background: var(--verde-claro); color: var(--verde-texto); }
+.pastilla.ambar   { --pastilla-texto: var(--ambar-texto);  --pastilla-fondo: var(--ambar-claro); }
+.pastilla.azul    { --pastilla-texto: var(--azul-texto);   --pastilla-fondo: var(--azul-claro); }
+.pastilla.violeta { --pastilla-texto: var(--morado-texto); --pastilla-fondo: var(--morado-claro); }
+.pastilla.verde   { --pastilla-texto: var(--verde-texto);  --pastilla-fondo: var(--verde-claro); }
+.pastilla.cian    { --pastilla-texto: var(--cian-texto);   --pastilla-fondo: var(--cian-claro); }
+.pastilla.rojo    { --pastilla-texto: var(--rojo-texto);   --pastilla-fondo: var(--rojo-claro); }
+/* Variante «punto»: el segundo estado de la fila, sin fondo. */
+.pastilla.pastilla--punto { padding: 0; background: none; box-shadow: none; font-weight: 600; }
+.pastilla.pastilla--punto.neutro { --pastilla-texto: color-mix(in srgb, var(--dark) 70%, var(--gris)); }
 
 .gestion-tabla th.num,
 .gestion-tabla td.num { text-align: right; }
-.gestion-tabla th.num span { justify-content: center; }
+.gestion-tabla th.num.th-ordenable span { justify-content: flex-end; }
 
 .gestion-nota {
   margin: 0;
@@ -522,28 +615,34 @@
   color: var(--gris);
 }
 
-/* ---------- 6. Estado vacío ---------- */
+/* ---------- 6. Estado vacío, sin resultados y error ---------- */
 .gestion-vacio {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.35rem;
-  padding: 2.2rem 1rem 2.4rem;
+  padding: 2.6rem 1rem 2.8rem;
   text-align: center;
   white-space: normal;
 }
 .gestion-vacio-icono {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 0.4rem;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0.5rem;
+  border-radius: 14px;
   background: var(--gris-claro);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--gris-claro) 45%, transparent);
   color: var(--gris);
 }
+.gestion-vacio--error .gestion-vacio-icono {
+  background: var(--rojo-claro);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--rojo-claro) 45%, transparent);
+  color: var(--rojo-texto);
+}
 .gestion-vacio-titulo { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--dark); }
-.gestion-vacio-texto { margin: 0 0 0.6rem; max-width: 380px; font-size: 0.85rem; color: var(--gris); line-height: 1.5; }
+.gestion-vacio-texto { margin: 0 0 0.7rem; max-width: 400px; font-size: 0.85rem; color: var(--gris); line-height: 1.5; }
 
 /* ---------- Menú de fila (se pinta en <body>) ---------- */
 .menu-fila {
@@ -614,7 +713,7 @@
   .gestion-topbar-acciones .btn.primario { flex: 1; min-height: 42px; }
   .gestion-titulo h1 { font-size: 1.2rem; }
   .gestion-titulo p { font-size: 0.8rem; }
-  .gestion-vista { padding: 1rem; gap: 1rem; }
+  .gestion-vista { padding: .75rem; gap: 1rem; }
 
   /* Dos columnas; la última tarjeta ocupa la fila entera en vez de quedar
      sola a media anchura. */
@@ -717,3 +816,294 @@
   .paginacion-num, .paginacion-puntos, .paginacion-extremo { display: none !important; }
   .paginacion-movil { display: inline; }
 }
+
+/* ---------- Barra en una sola línea con el menú de filtros (MenuFiltros) ---------- */
+.gestion-toolbar--linea { flex-wrap: nowrap; }
+.gestion-toolbar--linea .gestion-meta { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gestion-toolbar--linea .columnas-picker { margin-left: 0; }
+.gestion-toolbar--linea .btn-limpiar { white-space: nowrap; }
+
+.menu-filtros { position: relative; flex: none; }
+.menu-filtros-panel {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 60;
+  width: min(420px, calc(100vw - 2rem)); max-height: min(70vh, 560px); overflow-y: auto;
+  display: grid; gap: 1rem; padding: 1rem;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .14);
+  animation: menu-filtros-entra .16s ease-out;
+}
+@keyframes menu-filtros-entra { from { opacity: 0; transform: translateY(-4px); } }
+.menu-filtros-grupo { display: grid; gap: .5rem; }
+.menu-filtros-titulo, .menu-filtros-campo > span {
+  font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gris);
+}
+.menu-filtros-opciones { display: flex; flex-wrap: wrap; gap: .35rem; }
+.menu-filtros-opciones button {
+  min-height: 32px; padding: 0 .75rem; border: 1px solid var(--borde); border-radius: 999px;
+  background: var(--superficie); color: var(--dark); font-size: .82rem; font-weight: 600;
+}
+.menu-filtros-opciones button:hover { background: var(--gris-claro); }
+.menu-filtros-opciones button.activo { background: var(--verde-claro); border-color: color-mix(in srgb, var(--verde) 55%, var(--borde)); color: var(--verde-texto); }
+.menu-filtros-opciones button:focus-visible { outline: 2px solid var(--verde-500); outline-offset: 2px; }
+.menu-filtros-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.menu-filtros-campo { display: grid; gap: .3rem; min-width: 0; }
+.menu-filtros-campo .filtro-col input, .menu-filtros-campo .filtro-col select { height: 36px; font-size: .84rem; }
+.menu-filtros-pie { display: flex; justify-content: flex-end; border-top: 1px solid var(--borde); padding-top: .75rem; }
+.menu-filtros-pie .btn-limpiar:disabled { opacity: .45; cursor: default; }
+
+@media (max-width: 640px) {
+  /* En móvil la regla general vuelve la barra una grilla; esta se queda en línea. */
+  .gestion-toolbar.gestion-toolbar--linea { display: flex; }
+  .gestion-toolbar--linea .gestion-meta { width: auto; }
+  .gestion-toolbar--linea .btn-limpiar { display: none; }
+  .menu-filtros-campos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .menu-filtros-panel { animation: none; } }
+
+/* Acciones redondas (también las del catálogo, fuera de esta barra). */
+.gestion-toolbar--linea .menu-filtros-panel { left: auto; right: 0; }
+.accion-redonda.abierta .accion-redonda-circulo {
+  border-color: color-mix(in srgb, var(--verde-500) 45%, var(--borde)); background: var(--verde-claro); color: var(--verde-texto);
+}
+.accion-redonda:disabled { cursor: not-allowed; opacity: .5; }
+.accion-redonda:disabled .accion-redonda-circulo { background: var(--superficie-2); border-color: var(--borde); color: var(--dark); }
+.accion-redonda-contador--verde { background: var(--verde); }
+
+/* ==========================================================================
+   BARRA SUPERIOR DE LA TABLA — tres zonas
+     A. Navegación (CabeceraTabla + PestanasTabla): pestañas segmentadas.
+     B. Herramientas (BarraTabla): Filtros, Columnas, Exportar, Actualizar,
+        como botones de ícono de 36px con su nombre debajo.
+     C. Acciones principales (Registrar, Crear…): botones con texto; la
+        primaria en verde sólido, la secundaria en contorno.
+   Todo acotado a `.tabla-*` / `.gestion-toolbar--linea`: los botones
+   redondos del catálogo (`.hero-vista`) no cambian.
+   ========================================================================== */
+
+/* ---------- A. Navegación ---------- */
+.tabla-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.1rem 0.15rem;
+}
+.tabla-cab-nav { min-width: 0; }
+.tabla-pestanas {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--gris-claro) 85%, var(--superficie));
+  box-shadow: inset 0 0 0 1px var(--p-linea-suave);
+}
+.tabla-pestanas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 32px;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gris);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--p-dur) ease, color var(--p-dur) ease, box-shadow var(--p-dur) ease;
+}
+.tabla-pestanas button:hover:not(.activa) { color: var(--dark); background: color-mix(in srgb, var(--superficie) 55%, transparent); }
+.tabla-pestanas button.activa {
+  background: var(--superficie);
+  color: var(--dark);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--p-linea-suave);
+}
+.tabla-pestanas button svg { transition: color var(--p-dur) ease; }
+.tabla-pestanas button.activa svg { color: var(--verde-texto); }
+.tabla-pestanas button:focus-visible { outline: 2px solid var(--verde-500); outline-offset: 1px; }
+.tabla-pestana-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.15rem;
+  padding: 0 0.38rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gris) 14%, transparent);
+  color: var(--gris);
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--p-dur) ease, color var(--p-dur) ease;
+}
+.tabla-pestanas button.activa .tabla-pestana-num { background: var(--verde-claro); color: var(--verde-texto); }
+
+/* ---------- B. Herramientas ---------- */
+.gestion-toolbar.gestion-toolbar--linea { padding: 0.7rem 1.1rem; gap: 0.6rem; min-height: 0; }
+.gestion-toolbar--linea .btn-limpiar { min-height: 0; }
+/* El buscador comparte la línea con las herramientas y cede espacio en vez de saltar. */
+.gestion-toolbar--linea .gestion-buscador { flex: 1 1 auto; min-width: 0; max-width: 460px; }
+.gestion-toolbar--linea .gestion-buscador input { min-height: 36px; border-radius: 10px; }
+
+.tabla-herramientas { display: flex; align-items: center; gap: 0.35rem; margin-left: auto; flex: none; }
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria) .accion-redonda-circulo {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--p-linea);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: color-mix(in srgb, var(--dark) 78%, var(--gris));
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria) .accion-redonda-circulo svg { width: 17px; height: 17px; }
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria):hover:not(:disabled) .accion-redonda-circulo {
+  border-color: var(--borde);
+  background: var(--gris-claro);
+  color: var(--dark);
+}
+.tabla-herramientas .accion-redonda.abierta .accion-redonda-circulo,
+.tabla-herramientas .accion-redonda.abierta:hover .accion-redonda-circulo {
+  border-color: color-mix(in srgb, var(--verde-500) 45%, var(--borde));
+  background: var(--verde-claro);
+  color: var(--verde-texto);
+}
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria):focus-visible .accion-redonda-circulo {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 30%, transparent);
+}
+/* En curso (actualizando, exportando): el ícono gira y el borde lo acompaña. */
+.tabla-herramientas .accion-redonda[aria-busy="true"] .accion-redonda-circulo {
+  border-color: color-mix(in srgb, var(--verde-500) 40%, var(--borde));
+  color: var(--verde-texto);
+}
+.tabla-herramientas .accion-redonda:disabled { opacity: 0.55; }
+.tabla-herramientas .accion-redonda[aria-busy="true"]:disabled { opacity: 1; }
+.tabla-herramientas .accion-redonda-contador { top: -6px; right: -6px; }
+/* El nombre de cada herramienta, siempre visible bajo su botón. */
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria) { gap: 0.25rem; min-width: 50px; }
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria) .accion-redonda-texto {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--gris);
+}
+.tabla-herramientas .accion-redonda:not(.accion-redonda--primaria):hover:not(:disabled) .accion-redonda-texto,
+.tabla-herramientas .accion-redonda.abierta .accion-redonda-texto { color: var(--dark); }
+.tabla-herramientas .accion-redonda[aria-busy="true"] .accion-redonda-texto { color: var(--verde-texto); }
+/* Si la barra tiene su acción principal (vistas sin pestañas), un divisor la
+   separa de las herramientas. */
+.tabla-herramientas > :not(.accion-redonda--primaria) + .accion-redonda--primaria { position: relative; margin-left: 0.55rem; }
+.tabla-herramientas > :not(.accion-redonda--primaria) + .accion-redonda--primaria::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: calc(-0.45rem - 1px);
+  width: 1px;
+  background: var(--p-linea);
+}
+
+/* ---------- C. Acciones principales ---------- */
+.tabla-principales { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria,
+.tabla-principales .accion-redonda {
+  flex-direction: row;
+  gap: 0.45rem;
+  min-width: 0;
+  height: 36px;
+  padding: 0 0.95rem 0 0.8rem;
+  border-radius: 10px;
+  transition: background var(--p-dur) ease, border-color var(--p-dur) ease, box-shadow var(--p-dur) ease, transform 0.1s ease;
+}
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria .accion-redonda-circulo,
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria:hover .accion-redonda-circulo,
+.tabla-principales .accion-redonda .accion-redonda-circulo,
+.tabla-principales .accion-redonda:hover .accion-redonda-circulo {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  transform: none;
+}
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda svg { width: 16px; height: 16px; }
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria .accion-redonda-texto,
+.tabla-principales .accion-redonda .accion-redonda-texto { font-size: 0.82rem; font-weight: 700; color: inherit; }
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda:active:not(:disabled) { transform: scale(0.98); }
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria:focus-visible,
+.tabla-principales .accion-redonda:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 30%, transparent); }
+/* Primaria: verde sólido. */
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria {
+  border: 1px solid transparent;
+  background: var(--verde);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1), 0 6px 14px -8px color-mix(in srgb, var(--verde) 85%, transparent);
+}
+:is(.tabla-herramientas, .tabla-principales) .accion-redonda--primaria:hover:not(:disabled) { background: var(--verde-osc, var(--verde)); }
+/* Secundaria (Crear lote junto a Registrar pedido): contorno. */
+.tabla-principales .accion-redonda:not(.accion-redonda--primaria) {
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--dark);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+.tabla-principales .accion-redonda:not(.accion-redonda--primaria) svg { color: var(--verde-texto); }
+.tabla-principales .accion-redonda:not(.accion-redonda--primaria):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--verde-500) 40%, var(--borde));
+  background: color-mix(in srgb, var(--verde-claro) 55%, var(--superficie));
+}
+
+/* ---------- Selección múltiple ---------- */
+.gestion-seleccion { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+.gestion-seleccion-info strong { font-variant-numeric: tabular-nums; }
+
+/* ---------- Paginación dentro del módulo ---------- */
+.gestion-modulo .paginacion { border-top-color: var(--p-linea-suave); padding: 0.7rem 1.1rem; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  /* Con scroll horizontal, las acciones de cada fila quedan a la vista. */
+  .gestion-tabla .col-acciones {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--superficie);
+    box-shadow: -1px 0 0 var(--p-linea-suave), -10px 0 12px -12px rgba(15, 23, 42, 0.35);
+  }
+  .gestion-tabla thead .col-acciones { background: var(--tabla-cab-fondo, color-mix(in srgb, var(--gris-claro) 55%, var(--superficie))); }
+  .gestion-tabla tbody tr:hover .col-acciones { background: var(--p-hover); }
+  .gestion-tabla tbody tr.seleccionada .col-acciones { background: var(--p-seleccion); }
+  .gestion-tabla.sin-filas .col-acciones { position: relative; box-shadow: none; }
+}
+@media (max-width: 640px) {
+  .gestion-toolbar.gestion-toolbar--linea { padding: 0.6rem 0.85rem; }
+  .gestion-toolbar--linea .gestion-buscador { grid-column: auto; }
+  .gestion-toolbar--linea .gestion-buscador input { min-height: 38px; }
+  .gestion-toolbar--linea .tabla-herramientas { gap: 0.3rem; }
+  .tabla-herramientas .accion-redonda:not(.accion-redonda--primaria) { min-width: 0; }
+  .tabla-herramientas .accion-redonda:not(.accion-redonda--primaria) .accion-redonda-texto {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
+  }
+  /* La primaria de la barra queda como botón cuadrado; su nombre, para el lector. */
+  .tabla-herramientas .accion-redonda--primaria { width: 36px; padding: 0; justify-content: center; }
+  .tabla-herramientas .accion-redonda--primaria .accion-redonda-texto,
+  .tabla-principales .accion-redonda:not(.accion-redonda--primaria) .accion-redonda-texto {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
+  }
+  .tabla-principales .accion-redonda:not(.accion-redonda--primaria) { width: 36px; padding: 0; justify-content: center; }
+  .tabla-cab { padding: 0.75rem 0.85rem 0.1rem; }
+  .tabla-cab-nav { flex: 1 1 100%; }
+  .tabla-pestanas { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .tabla-pestanas::-webkit-scrollbar { display: none; }
+  .tabla-pestanas button { flex: 1 0 auto; justify-content: center; height: 36px; }
+  .tabla-principales { width: 100%; justify-content: flex-end; }
+  .gestion-tabla thead .col-check { background: var(--tabla-cab-fondo, color-mix(in srgb, var(--gris-claro) 55%, var(--superficie))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabla-actualizando.activa span { animation-duration: 2.6s; }
+}
+/* Un .panel normal recorta lo que se sale (overflow hidden): con la barra
+   adentro, los menús de Filtros y Columnas quedarían cortados. */
+.panel:has(> .gestion-toolbar--linea) { overflow: visible; }
+.panel > .gestion-toolbar--linea:first-child { border-bottom: 1px solid var(--borde); }

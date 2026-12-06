@@ -7,7 +7,7 @@ import {
   ClipboardCheck,
   History,
   PackagePlus,
-  Search,
+  RefreshCw,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -22,6 +22,9 @@ import { extraerMensajeError, tienePermiso } from "../../utils";
 import { alertaError } from "../../utils/alertas";
 import { KardexModal } from "./KardexModal";
 import { MovimientoModal, type Operacion } from "./MovimientoModal";
+import HeroVista from "../../components/HeroVista";
+import { MenuFiltros } from "../../components/gestion/FiltrosColumna";
+import { AccionRedonda, BarraTabla, BotonExportarExcel } from "../../components/gestion/BarraTabla";
 
 const PUEDE_MOVER = "inventory.change_existencia";
 
@@ -167,92 +170,141 @@ export function InventoryPage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>Inventario</h1>
-      </div>
+      <HeroVista
+        titulo="Inventario"
+        kpis={
+          <div className="stats-grid">
+            <div className="stat dark">
+              <div
+                className="stat-icono"
+                style={{ background: "var(--gris-claro)", color: "var(--dark)" }}
+              >
+                <Boxes size={18} />
+              </div>
+              <div className="label">Referencias con existencias</div>
+              <div className="valor">{kpis.referencias}</div>
+            </div>
+            <div className="stat amber">
+              <div
+                className="stat-icono"
+                style={{ background: "var(--ambar-claro)", color: "var(--ambar-texto)" }}
+              >
+                <TriangleAlert size={18} />
+              </div>
+              <div className="label">Sin disponible</div>
+              <div className="valor">{kpis.agotados}</div>
+              <div className="pie">No se pueden prometer a un cliente nuevo</div>
+            </div>
+            <div className="stat azul">
+              <div
+                className="stat-icono"
+                style={{ background: "var(--azul-claro)", color: "var(--azul-texto)" }}
+              >
+                <ClipboardCheck size={18} />
+              </div>
+              <div className="label">Unidades reservadas</div>
+              <div className="valor">{kpis.reservadas.toLocaleString("es-CO")}</div>
+              <div className="pie">Apartadas en pedidos sin entregar</div>
+            </div>
+          </div>
+        }
+        descripcion="Existencias por producto y ubicación, entradas, salidas y alertas de stock."
+      />
 
       <div className="contenido">
-        <div className="stats-grid">
-          <div className="stat dark">
-            <div
-              className="stat-icono"
-              style={{ background: "var(--gris-claro)", color: "var(--dark)" }}
-            >
-              <Boxes size={18} />
-            </div>
-            <div className="label">Referencias con existencias</div>
-            <div className="valor">{kpis.referencias}</div>
-          </div>
-          <div className="stat amber">
-            <div
-              className="stat-icono"
-              style={{ background: "var(--ambar-claro)", color: "var(--ambar-texto)" }}
-            >
-              <TriangleAlert size={18} />
-            </div>
-            <div className="label">Sin disponible</div>
-            <div className="valor">{kpis.agotados}</div>
-            <div className="pie">No se pueden prometer a un cliente nuevo</div>
-          </div>
-          <div className="stat azul">
-            <div
-              className="stat-icono"
-              style={{ background: "var(--azul-claro)", color: "var(--azul-texto)" }}
-            >
-              <ClipboardCheck size={18} />
-            </div>
-            <div className="label">Unidades reservadas</div>
-            <div className="valor">{kpis.reservadas.toLocaleString("es-CO")}</div>
-            <div className="pie">Apartadas en pedidos sin entregar</div>
-          </div>
-        </div>
 
         <div className="panel">
-          <div className="filtros-bar">
-            <div className="buscador">
-              <Search size={16} />
-              <input
-                placeholder="Buscar por nombre o código…"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-              />
-            </div>
-
-            {ubicaciones.length > 1 && (
-              <select
-                value={ubicacionActiva}
-                onChange={(e) =>
-                  setUbicacionActiva(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">Todas las ubicaciones</option>
-                {ubicaciones.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nombre}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <div className="segmentado">
-              {OPCIONES_FILTRO.map((o) => (
-                <button
-                  key={o.valor}
-                  type="button"
-                  className={filtro === o.valor ? "activo" : ""}
-                  onClick={() => setFiltro(o.valor)}
-                >
-                  {o.etiqueta}
+          {/* Una sola línea: el buscador y, a la derecha, las acciones. */}
+          <BarraTabla
+            busqueda={{
+              valor: busqueda,
+              onCambiar: setBusqueda,
+              placeholder: "Buscar por nombre o código…",
+              etiqueta: "Buscar existencias",
+            }}
+            izquierda={
+              hayFiltros && (
+                <button type="button" className="btn-limpiar" onClick={limpiar}>
+                  <X size={14} /> Limpiar filtros
                 </button>
-              ))}
-            </div>
-
-            {hayFiltros && (
-              <button type="button" className="btn-limpiar" onClick={limpiar}>
-                <X size={14} /> Limpiar filtros
-              </button>
-            )}
-          </div>
+              )
+            }
+          >
+            <MenuFiltros
+              columnas={[]}
+              defs={{}}
+              etiquetas={{}}
+              valores={{}}
+              onCambiar={() => undefined}
+              activos={(filtro !== "todos" ? 1 : 0) + (ubicacionActiva !== "" ? 1 : 0)}
+              onLimpiar={() => {
+                setFiltro("todos");
+                setUbicacionActiva("");
+              }}
+              antes={
+                <>
+                  <div className="menu-filtros-grupo">
+                    <span className="menu-filtros-titulo" id="inventario-existencias">Existencias</span>
+                    <div className="menu-filtros-opciones" role="radiogroup" aria-labelledby="inventario-existencias">
+                      {OPCIONES_FILTRO.map((o) => (
+                        <button
+                          key={o.valor}
+                          type="button"
+                          role="radio"
+                          aria-checked={filtro === o.valor}
+                          className={filtro === o.valor ? "activo" : ""}
+                          onClick={() => setFiltro(o.valor)}
+                        >
+                          {o.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {ubicaciones.length > 1 && (
+                    <div className="menu-filtros-grupo">
+                      <span className="menu-filtros-titulo">Ubicación</span>
+                      <select
+                        className={`select-filtro ${ubicacionActiva !== "" ? "con-valor" : ""}`}
+                        value={ubicacionActiva}
+                        onChange={(e) => setUbicacionActiva(e.target.value ? Number(e.target.value) : "")}
+                        aria-label="Filtrar por ubicación"
+                      >
+                        <option value="">Todas las ubicaciones</option>
+                        {ubicaciones.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </>
+              }
+            />
+            <BotonExportarExcel
+              titulo="Inventario"
+              archivo="inventario"
+              columnas={[
+                { clave: "producto", etiqueta: "Producto", valor: (e) => e.producto_nombre },
+                { clave: "codigo", etiqueta: "Código", valor: (e) => e.producto_codigo },
+                { clave: "ubicacion", etiqueta: "Ubicación", valor: (e) => e.ubicacion_nombre },
+                { clave: "hay", etiqueta: "Hay", tipo: "numero", valor: (e) => Number(e.cantidad) },
+                { clave: "reservado", etiqueta: "Reservado", tipo: "numero", valor: (e) => Number(e.reservada) },
+                { clave: "disponible", etiqueta: "Disponible", tipo: "numero", valor: (e) => Number(e.disponible) },
+              ]}
+              filas={vista}
+              notas={hayFiltros ? "Lista filtrada, tal como se ve en el panel." : ""}
+              disabled={cargando}
+            />
+            <AccionRedonda
+              icono={RefreshCw}
+              etiqueta="Actualizar"
+              ariaLabel="Actualizar inventario"
+              onClick={() => void cargar()}
+              disabled={cargando}
+              girando={cargando}
+            />
+          </BarraTabla>
 
           <div className="tabla-scroll">
             <table>

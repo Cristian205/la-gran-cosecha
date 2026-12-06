@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { obtenerSiteConfig } from "../api/content";
+import HeroVista from "../components/HeroVista";
 
 interface Seccion {
   icono: typeof LayoutDashboard;
@@ -121,9 +122,12 @@ export function HelpPage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>Centro de ayuda</h1>
-      </div>
+      <HeroVista
+        icono={LifeBuoy}
+        seccion="Soporte"
+        titulo="Centro de ayuda"
+        descripcion="Guías de cada módulo y respuestas a las dudas más comunes del panel."
+      />
 
       <div className="contenido">
         <div className="dos-col">

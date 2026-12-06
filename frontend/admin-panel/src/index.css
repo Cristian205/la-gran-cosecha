@@ -154,7 +154,11 @@ html:has(.layout), body:has(.layout) { height: 100%; overflow: hidden; }
   padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between;
 }
 .topbar h1 { margin: 0; font-size: 1.3rem; }
-.contenido { padding: 1.5rem; flex: 1; }
+/* Margen lateral fino y común: encabezado y contenido aprovechan el ancho. */
+.contenido { padding: .75rem; flex: 1; }
+/* Catálogo: menos margen alrededor para que las tarjetas aprovechen el ancho. */
+.contenido.contenido--catalogo { padding: .75rem .75rem 1.25rem; }
+.contenido--catalogo .catalogo-grid { padding: 1rem; }
 
 /* ---------- Tarjetas de métricas ---------- */
 .stats-grid {
@@ -966,6 +970,287 @@ td .btn-icon,
   font-size: .82rem; font-weight: 700; color: var(--gris); white-space: nowrap;
 }
 .segmentado button.activo { background: var(--superficie); color: var(--dark); box-shadow: 0 2px 8px rgba(15,23,42,.1); }
+/* ---------- Hero de las vistas (HeroVista) ---------- */
+/* Antes: hero del catálogo ----------
+   Título + indicadores arriba; buscador, filtro y acciones abajo. Superficie
+   propia, borde sutil y sin sombras fuertes para no competir con las tarjetas. */
+.hero-vista {
+  /* Es hijo directo de `.main` (columna flex de alto fijo). Con overflow
+     hidden su alto mínimo pasa a 0, y en vistas largas (Clientes) la columna
+     lo aplastaba en vez de dejar que el contenido haga scroll. */
+  flex-shrink: 0;
+  position: relative; overflow: hidden; padding: 1.1rem 1.2rem 1rem;
+  border: 1px solid var(--borde); border-radius: 14px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--verde-500) 9%, transparent) 0%, transparent 55%),
+    var(--superficie);
+}
+/* En lugar de la barra superior: alineado con el relleno de .contenido. */
+.hero-vista { margin: .75rem .75rem 0; }
+.hero-vista.hero-vista--incrustado { margin: 0 0 1rem; }
+/* Vistas con envoltorio .pagina (Domicilios, Menús, Reservas, Mesas): el
+   mismo margen lateral que .contenido, para que hero y contenido alineen. */
+.pagina { padding: 0 .75rem 1.5rem; }
+.pagina > .hero-vista { margin: .75rem 0 .75rem; }
+@media (max-width: 640px) {
+  .pagina { padding: 0 .75rem 1rem; }
+  .pagina > .hero-vista { margin: .75rem 0; }
+}
+.hero-vista-textos { min-width: 0; }
+.hero-vista-acciones { display: flex; align-items: flex-start; gap: .9rem; flex-wrap: wrap; margin-left: auto; }
+
+/* Botones del hero = los redondos de Catálogo: el icono en un círculo y el
+   nombre debajo. Se aplica a los .btn que cada vista ya pasa (con su icono y
+   su texto), sin cambiar su lógica. El principal (.btn sin .secundario) va en verde. */
+.hero-vista .hero-vista-acciones > .btn.btn,
+.hero-vista .hero-vista-acciones > * > .btn.btn {
+  flex-direction: column; justify-content: flex-start; gap: .25rem; min-width: 52px; max-width: 104px; min-height: 0;
+  padding: 0; border: none; background: none; box-shadow: none;
+  color: var(--gris); font-size: .7rem; font-weight: 600; line-height: 1.15; text-align: center; white-space: normal;
+}
+.hero-vista .hero-vista-acciones > .btn.btn:hover:not(:disabled),
+.hero-vista .hero-vista-acciones > * > .btn.btn:hover:not(:disabled) { background: none; color: var(--dark); transform: none; }
+.hero-vista .hero-vista-acciones > .btn.btn > svg,
+.hero-vista .hero-vista-acciones > * > .btn.btn > svg {
+  box-sizing: content-box; flex: none; width: 17px; height: 17px; padding: 11px; border-radius: 50%;
+  border: 1px solid var(--borde); background: var(--superficie-2); color: var(--dark);
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .1s ease, box-shadow .15s ease;
+}
+.hero-vista .hero-vista-acciones > .btn.btn:hover:not(:disabled) > svg,
+.hero-vista .hero-vista-acciones > * > .btn.btn:hover:not(:disabled) > svg {
+  border-color: color-mix(in srgb, var(--verde-500) 45%, var(--borde)); background: var(--verde-claro); color: var(--verde-texto);
+}
+.hero-vista .hero-vista-acciones > .btn.btn:active:not(:disabled) > svg,
+.hero-vista .hero-vista-acciones > * > .btn.btn:active:not(:disabled) > svg { transform: scale(.94); }
+.hero-vista .hero-vista-acciones > .btn.btn:focus-visible,
+.hero-vista .hero-vista-acciones > * > .btn.btn:focus-visible { outline: none; }
+.hero-vista .hero-vista-acciones > .btn.btn:focus-visible > svg,
+.hero-vista .hero-vista-acciones > * > .btn.btn:focus-visible > svg { box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 30%, transparent); }
+.hero-vista .hero-vista-acciones > .btn.btn:disabled,
+.hero-vista .hero-vista-acciones > * > .btn.btn:disabled { opacity: .5; cursor: not-allowed; }
+/* Principal: círculo verde más grande, texto verde. */
+.hero-vista .hero-vista-acciones > .btn.btn:not(.secundario):not(.peligro),
+.hero-vista .hero-vista-acciones > * > .btn.btn:not(.secundario):not(.peligro) { color: var(--verde-texto); font-weight: 700; }
+.hero-vista .hero-vista-acciones > .btn.btn:not(.secundario):not(.peligro) > svg,
+.hero-vista .hero-vista-acciones > * > .btn.btn:not(.secundario):not(.peligro) > svg {
+  width: 20px; height: 20px; padding: 12px; border-color: transparent; background: var(--verde); color: #fff;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--verde) 70%, transparent);
+}
+.hero-vista .hero-vista-acciones > .btn.btn:not(.secundario):not(.peligro):hover:not(:disabled) > svg,
+.hero-vista .hero-vista-acciones > * > .btn.btn:not(.secundario):not(.peligro):hover:not(:disabled) > svg {
+  background: var(--verde-osc, var(--verde)); color: #fff; border-color: transparent;
+}
+.hero-vista .hero-vista-acciones > .btn.btn:not(.secundario):not(.peligro):hover:not(:disabled),
+.hero-vista .hero-vista-acciones > * > .btn.btn:not(.secundario):not(.peligro):hover:not(:disabled) { color: var(--verde-texto); }
+/* Los secundarios bajan un poco para alinear sus círculos con el principal. */
+.hero-vista .hero-vista-acciones > .btn.btn.secundario,
+.hero-vista .hero-vista-acciones > * > .btn.btn.secundario { margin-top: 3px; }
+/* Botones solo-icono (con tooltip): círculo del mismo tamaño. */
+.hero-vista-acciones > .btn-icon,
+.hero-vista-acciones > * > .btn-icon { width: 40px; height: 40px; border-radius: 50%; margin-top: 3px; }
+/* KPIs de la vista dentro del hero: tarjetas pequeñas en dos filas (3 + 2).
+   Rejilla de 6: cada tarjeta ocupa 2 (tres por fila); con 5, las dos últimas
+   ocupan 3 (dos por fila); con 4, todas 3 (2 + 2). */
+/* A la derecha, sin estirarse: queda aire entre el título y los KPIs. */
+.hero-vista-tarjetas { flex: 0 1 430px; min-width: 0; margin-left: auto; }
+.hero-vista-tarjetas .kpis-gestion {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; margin: 0;
+}
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion { grid-column: span 2; }
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion:nth-child(4):nth-last-child(2),
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion:nth-child(5):last-child,
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion:first-child:nth-last-child(4),
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion:first-child:nth-last-child(4) ~ .kpi-gestion { grid-column: span 3; }
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion {
+  min-height: 0; gap: .45rem; padding: .3rem .5rem; border-radius: 9px; background: var(--superficie-2);
+}
+.hero-vista-tarjetas .kpi-gestion-icono { width: 24px; height: 24px; border-radius: 7px; flex: none; }
+.hero-vista-tarjetas .kpi-gestion-icono svg { width: 13px; height: 13px; }
+.hero-vista-tarjetas .kpi-gestion-texto { gap: 0; }
+.hero-vista-tarjetas .kpi-gestion-etiqueta {
+  padding-right: 0; font-size: .66rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hero-vista-tarjetas .kpi-gestion-valor { font-size: .95rem; line-height: 1.15; }
+.hero-vista-tarjetas .kpi-gestion-valor.larga { font-size: .9rem; }
+/* Compactas: el dato secundario queda en el tooltip de la tarjeta. */
+.hero-vista-tarjetas .kpi-gestion-pie { display: none; }
+.hero-vista-tarjetas .kpi-gestion-flecha { display: none; }
+/* Mismo tratamiento para las tarjetas .stat (Inventario). */
+.hero-vista-tarjetas .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; margin: 0; }
+.hero-vista-tarjetas .stat {
+  position: relative; padding: .3rem .5rem .3rem 2.35rem; border: 1px solid var(--borde); border-top-width: 1px;
+  border-radius: 10px; background: var(--superficie-2); box-shadow: none; min-width: 0;
+}
+.hero-vista-tarjetas .stat-icono {
+  position: absolute; left: .55rem; top: 50%; transform: translateY(-50%);
+  width: 24px; height: 24px; border-radius: 7px;
+}
+.hero-vista-tarjetas .stat-icono svg { width: 13px; height: 13px; }
+.hero-vista-tarjetas .stat-icono ~ .label, .hero-vista-tarjetas .stat-icono ~ .valor { padding-right: 0; }
+.hero-vista-tarjetas .stat .label {
+  font-size: .66rem; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hero-vista-tarjetas .stat .valor { font-size: .95rem; margin-top: 0; line-height: 1.15; }
+.hero-vista-tarjetas .stat .pie { display: none; }
+/* Cada indicador con su color, suave: fondo y borde teñidos de su acento
+   (gris en el neutro). Mezclado con la superficie, sirve en claro y oscuro. */
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion {
+  background: color-mix(in srgb, var(--kpi-acento) 7%, var(--superficie));
+  border-color: color-mix(in srgb, var(--kpi-acento) 20%, var(--borde));
+}
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion .kpi-gestion-icono {
+  background: color-mix(in srgb, var(--kpi-acento) 16%, var(--superficie));
+}
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion:not(.estatica):hover {
+  border-color: color-mix(in srgb, var(--kpi-acento) 40%, var(--borde));
+}
+.hero-vista-tarjetas .kpis-gestion > .kpi-gestion.activa {
+  background: color-mix(in srgb, var(--kpi-acento) 14%, var(--superficie));
+  border-color: color-mix(in srgb, var(--kpi-acento) 60%, transparent);
+}
+/* Las tarjetas .stat (Inventario), con el mismo criterio. */
+.hero-vista-tarjetas .stat { --kpi-acento: var(--gris); }
+.hero-vista-tarjetas .stat.verde { --kpi-acento: var(--verde-500); }
+.hero-vista-tarjetas .stat.azul { --kpi-acento: var(--azul); }
+.hero-vista-tarjetas .stat.amber { --kpi-acento: var(--amber); }
+.hero-vista-tarjetas .stat.morado { --kpi-acento: #7c3aed; }
+.hero-vista-tarjetas .stat {
+  background: color-mix(in srgb, var(--kpi-acento) 7%, var(--superficie));
+  border-color: color-mix(in srgb, var(--kpi-acento) 20%, var(--borde));
+}
+@media (max-width: 1100px) {
+  .hero-vista-tarjetas { flex: 1 1 100%; margin-left: 0; }
+}
+@media (max-width: 640px) {
+  /* Móvil: dos por fila; si queda una sola al final, a lo ancho. */
+  .hero-vista .hero-vista-tarjetas .kpis-gestion > .kpi-gestion.kpi-gestion.kpi-gestion { grid-column: span 3; }
+  .hero-vista .hero-vista-tarjetas .kpis-gestion > .kpi-gestion.kpi-gestion:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .hero-vista-tarjetas .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-vista-tarjetas .stats-grid > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* Buscadores de las vistas al subir al hero: mismo tamaño que el de Catálogo. */
+.hero-vista-herramientas > .buscador { flex: 1 1 320px; }
+.hero-vista-herramientas > .buscador > svg:first-child { left: .9rem; }
+.hero-vista-herramientas > .buscador input {
+  height: 44px; padding: 0 2.4rem 0 2.75rem; border-radius: 12px; font-size: .92rem;
+  background: var(--superficie-2); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.hero-vista-herramientas > .buscador input:hover { border-color: color-mix(in srgb, var(--verde-500) 35%, var(--borde)); }
+.hero-vista-herramientas > .buscador input:focus {
+  outline: none; background: var(--superficie); border-color: var(--verde-500);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--verde-500) 15%, transparent);
+}
+.hero-vista-herramientas > .buscador:focus-within > svg:first-child { color: var(--verde-texto); }
+.hero-vista-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; flex-wrap: wrap; }
+.hero-vista-titulo { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.hero-vista-icono {
+  display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 13px;
+  background: var(--verde-claro); color: var(--verde-texto);
+  border: 1px solid color-mix(in srgb, var(--verde-500) 25%, transparent);
+}
+.hero-vista-seccion {
+  display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .1rem;
+  font-size: .64rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--verde-texto);
+}
+.hero-vista h1 { margin: 0; font-size: 1.55rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; color: var(--dark); }
+.hero-vista-desc { margin: .2rem 0 0; font-size: .84rem; color: var(--gris); }
+
+/* Indicadores compactos: icono, cifra y etiqueta; nada de tarjetas grandes. */
+.hero-vista-kpis { display: flex; gap: .5rem; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+.hero-vista-kpis li {
+  display: flex; align-items: center; gap: .55rem; min-width: 132px; padding: .5rem .8rem .5rem .65rem;
+  border: 1px solid var(--borde); border-radius: 11px; background: var(--superficie-2);
+}
+.hero-vista-kpis li > svg {
+  flex: none; width: 30px; height: 30px; padding: 7px; border-radius: 8px;
+  background: var(--gris-claro); color: var(--gris);
+}
+.hero-vista-kpis li > span { display: flex; flex-direction: column; line-height: 1.15; }
+.hero-vista-kpis strong { font-size: 1.05rem; font-weight: 750; color: var(--dark); font-variant-numeric: tabular-nums; }
+.hero-vista-kpis small { font-size: .68rem; color: var(--gris); font-weight: 500; white-space: nowrap; }
+.hero-vista-kpis li.tono-rojo > svg { background: var(--rojo-claro); color: var(--rojo-texto); }
+.hero-vista-kpis li.tono-ambar > svg { background: var(--ambar-claro); color: var(--ambar-texto); }
+.hero-vista-kpis li.tono-verde > svg { background: var(--verde-claro); color: var(--verde-texto); }
+
+/* Herramientas: buscador protagonista, filtro y acciones en una línea. */
+.hero-vista-herramientas {
+  display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
+  margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--borde);
+}
+.hero-buscador { flex: 1 1 320px; }
+.hero-buscador svg { left: .9rem; }
+.hero-buscador input {
+  height: 44px; padding: 0 1rem 0 2.75rem; border-radius: 12px; font-size: .92rem;
+  background: var(--superficie-2); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.hero-buscador input:hover { border-color: color-mix(in srgb, var(--verde-500) 35%, var(--borde)); }
+.hero-buscador input:focus {
+  outline: none; background: var(--superficie); border-color: var(--verde-500);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--verde-500) 15%, transparent);
+}
+.hero-buscador:focus-within svg { color: var(--verde-texto); }
+.hero-filtro { height: 44px; border-radius: 12px; min-width: 190px; transition: border-color .15s ease, box-shadow .15s ease; }
+.hero-filtro:hover { border-color: color-mix(in srgb, var(--verde-500) 35%, var(--borde)); }
+.hero-filtro:focus {
+  outline: none; border-color: var(--verde-500); box-shadow: 0 0 0 4px color-mix(in srgb, var(--verde-500) 15%, transparent);
+}
+.hero-vista .catalogo-acciones { padding-left: .4rem; }
+.hero-vista .accion-redonda--primaria .accion-redonda-circulo { width: 46px; height: 46px; }
+.hero-vista .accion-redonda:not(.accion-redonda--primaria) { margin-top: 3px; }
+.hero-vista .accion-redonda--primaria .accion-redonda-texto { font-weight: 700; }
+
+@media (max-width: 1100px) {
+  /* Tablet: indicadores a lo ancho, repartidos, bajo el título. */
+  .hero-vista-kpis { width: 100%; }
+  .hero-vista-kpis li { flex: 1 1 0; min-width: 0; }
+}
+@media (max-width: 640px) {
+  .hero-vista { padding: .9rem; }
+  .hero-vista h1 { font-size: 1.3rem; }
+  .hero-vista-icono { width: 42px; height: 42px; }
+  .hero-vista-kpis { gap: .35rem; }
+  .hero-vista-kpis li { padding: .45rem .55rem; }
+  .hero-vista-kpis li > svg { display: none; }
+  .hero-vista-kpis small { white-space: normal; }
+  /* Buscador a lo ancho; filtro y acciones debajo, Registrar siempre visible a la derecha. */
+  .hero-buscador { flex-basis: 100%; min-width: 0; }
+  .hero-filtro { flex: 1 1 100%; min-width: 0; }
+  .hero-vista .catalogo-acciones { width: 100%; justify-content: flex-end; }
+  .hero-vista .catalogo-acciones { padding-left: 0; gap: .6rem; }
+}
+
+/* Acciones redondas con su nombre debajo, a la derecha de la barra de filtros. */
+.catalogo-acciones { display: flex; align-items: flex-start; gap: .9rem; margin-left: auto; }
+.accion-redonda {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: 52px;
+  padding: 0; border: none; background: none; cursor: pointer; color: var(--gris);
+}
+.accion-redonda-circulo {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid var(--borde); background: var(--superficie-2); color: var(--dark);
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .1s ease, box-shadow .15s ease;
+}
+.accion-redonda-texto { font-size: .7rem; font-weight: 600; line-height: 1.1; white-space: nowrap; transition: color .15s ease; }
+.accion-redonda:hover .accion-redonda-circulo {
+  border-color: color-mix(in srgb, var(--verde-500) 45%, var(--borde)); background: var(--verde-claro); color: var(--verde-texto);
+}
+.accion-redonda:hover .accion-redonda-texto { color: var(--dark); }
+.accion-redonda:active .accion-redonda-circulo { transform: scale(.94); }
+.accion-redonda:focus-visible { outline: none; }
+.accion-redonda:focus-visible .accion-redonda-circulo {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 30%, transparent);
+}
+.accion-redonda--primaria .accion-redonda-circulo {
+  border-color: transparent; background: var(--verde); color: #fff;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--verde) 70%, transparent);
+}
+.accion-redonda--primaria:hover .accion-redonda-circulo { background: var(--verde-osc, var(--verde)); color: #fff; border-color: transparent; }
+.accion-redonda--primaria .accion-redonda-texto { color: var(--verde-texto); }
+.accion-redonda-contador {
+  position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 .3rem;
+  display: grid; place-items: center; border-radius: 999px; border: 2px solid var(--superficie);
+  background: var(--rojo); color: #fff; font-size: .62rem; font-weight: 700; line-height: 1;
+}
 .btn-limpiar {
   display: inline-flex; align-items: center; gap: .35rem; background: none; border: none;
   color: var(--gris); font-size: .82rem; font-weight: 600; padding: .5rem .3rem;
@@ -1000,73 +1285,149 @@ td .btn-icon,
   min-width: 62px; text-align: center; font-size: .85rem; font-weight: 700; color: var(--dark);
 }
 
-/* ---------- Grid de tarjetas de catálogo ---------- */
+/* ---------- Grid de tarjetas de catálogo ----------
+   Hasta cinco columnas cuando caben (mínimo 200px por tarjeta); con menos
+   espacio bajan a 4, 3… Las tarjetas de una fila se estiran a la misma altura. */
 .catalogo-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 1.1rem; padding: 1.2rem;
+  display: grid; align-items: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - 4 * 1rem) / 5)), 1fr));
+  gap: 1rem; padding: 1.2rem;
 }
 .producto-card {
-  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden;
-  box-shadow: var(--sombra); transition: transform .15s ease, box-shadow .15s ease;
-  display: flex; flex-direction: column; animation: aparecer-card .4s ease both;
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  animation: aparecer-card .35s ease both;
+  /* Cientos de tarjetas: el navegador no pinta las que están fuera de pantalla. */
+  content-visibility: auto; contain-intrinsic-size: auto 400px;
 }
-.producto-card:hover { transform: translateY(-5px); box-shadow: 0 20px 42px rgba(15,23,42,.16); }
-.producto-card.card-inactiva { opacity: .68; }
-@keyframes aparecer-card { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.producto-card:hover {
+  transform: translateY(-2px); border-color: color-mix(in srgb, var(--verde-500) 30%, var(--borde));
+  box-shadow: 0 8px 22px -10px rgba(15, 23, 42, .28);
+}
+.producto-card:focus-within { border-color: color-mix(in srgb, var(--verde-500) 45%, var(--borde)); }
+/* Inactiva: la foto y la información se apagan, pero las acciones siguen nítidas. */
+.producto-card.card-inactiva .producto-img,
+.producto-card.card-inactiva .producto-body { opacity: .6; }
+.producto-card.card-inactiva .producto-img img { filter: grayscale(.6); }
+@keyframes aparecer-card { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
+/* Imagen: protagonista, proporción fija para que todas midan igual. */
 .producto-img {
-  position: relative; height: 132px; background: var(--gris-claro);
-  display: grid; place-items: center; color: #94a3b8; overflow: hidden;
+  position: relative; aspect-ratio: 2 / 1; margin: .45rem .45rem 0; border-radius: 9px;
+  background: var(--gris-claro); display: grid; place-items: center; color: #94a3b8; overflow: hidden;
 }
-.producto-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
-.producto-card:hover .producto-img img { transform: scale(1.08); }
+.producto-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.producto-card:hover .producto-img img { transform: scale(1.03); }
+/* Estado: punto pequeño abajo a la derecha. */
 .producto-img .estado-dot {
-  position: absolute; top: .6rem; right: .6rem; width: 11px; height: 11px; border-radius: 50%;
-  background: var(--verde); box-shadow: 0 0 0 3px var(--superficie);
+  position: absolute; bottom: .45rem; right: .45rem; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--verde-500, var(--verde)); box-shadow: 0 0 0 2px rgba(255, 255, 255, .9);
 }
 .producto-img .estado-dot.inactivo { background: var(--rojo); }
+/* Categoría: etiqueta translúcida con el color de la categoría en un punto. */
 .producto-img .categoria-pill {
-  position: absolute; top: .6rem; left: .6rem; color: white;
-  font-size: .68rem; font-weight: 700; padding: .28rem .6rem; border-radius: 999px;
-  text-transform: uppercase; letter-spacing: .3px; max-width: calc(100% - 2.4rem);
+  position: absolute; bottom: .4rem; left: .4rem; max-width: calc(100% - 2.2rem);
+  display: inline-flex; align-items: center; gap: .3rem; padding: .16rem .45rem .16rem .38rem; border-radius: 6px;
+  background: rgba(15, 23, 42, .62); color: #fff; backdrop-filter: blur(4px);
+  font-size: .64rem; font-weight: 600; letter-spacing: .01em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  box-shadow: 0 4px 10px rgba(15,23,42,.25);
 }
-.producto-body { padding: .9rem 1rem .3rem; flex: 1; display: flex; flex-direction: column; gap: .3rem; }
-.producto-body .codigo { font-size: .7rem; color: var(--gris); font-weight: 700; letter-spacing: .4px; }
-/* Estado SEO de la ficha (ver `ChipSeo` en ProductsPage). */
-.producto-body .codigo { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
-.seo-chip { padding: .05rem .45rem; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
-.seo-chip--completo { background: #e6f4ea; color: #1e6b3a; }
-.seo-chip--mejorable { background: #fff4db; color: #8a5a00; }
-.seo-chip--incompleto { background: var(--gris-claro); color: var(--gris); }
-.producto-body .nombre { font-weight: 700; font-size: .95rem; color: var(--dark); line-height: 1.3; }
+.producto-img .categoria-pill i { width: 7px; height: 7px; flex: none; border-radius: 50%; }
 
-.precio-desde { display: flex; align-items: baseline; gap: .4rem; margin-top: .1rem; }
-.precio-desde .precio-label { font-size: .68rem; color: var(--gris); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
-.precio-desde .precio-valor { font-size: 1.15rem; font-weight: 800; color: var(--verde-texto); }
+.producto-body { flex: 1; display: flex; flex-direction: column; gap: .35rem; padding: .55rem .75rem .1rem; min-width: 0; }
 
-.producto-presentaciones { display: flex; flex-direction: column; gap: .3rem; margin-top: .5rem; }
+/* Identificación: código y SEO en segundo plano; el nombre manda. */
+.producto-id { display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-width: 0; }
+.producto-id .codigo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .68rem; font-weight: 500; color: var(--gris); letter-spacing: .02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Estado SEO de la ficha (ver `ChipSeo` en ProductsPage): punto de color y texto discreto. */
+.seo-chip {
+  display: inline-flex; align-items: center; gap: .25rem; flex: none;
+  font-size: .62rem; font-weight: 600; color: var(--gris); white-space: nowrap; cursor: help;
+}
+.seo-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.seo-chip--completo i { background: var(--verde-500, #16a34a); }
+.seo-chip--mejorable i { background: var(--ambar-600, #d97706); }
+.seo-chip--incompleto i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--gris); }
+.seo-chip--mejorable { color: var(--ambar-texto); }
+/* Nombre: dos líneas como máximo y siempre el mismo alto, para alinear la fila. */
+.producto-body .nombre {
+  font-weight: 650; font-size: .95rem; color: var(--dark); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: calc(1.3em * 2); word-break: break-word;
+}
+
+/* Precio desde: dato administrativo destacado, con su unidad de referencia. */
+.precio-desde { display: flex; flex-direction: column; gap: .05rem; }
+.precio-desde .precio-label { font-size: .62rem; color: var(--gris); font-weight: 650; text-transform: uppercase; letter-spacing: .05em; }
+.precio-desde .precio-linea { display: flex; align-items: baseline; gap: .3rem; min-width: 0; }
+.precio-desde .precio-valor {
+  font-size: 1.1rem; font-weight: 800; letter-spacing: -.01em; color: var(--verde-texto); font-variant-numeric: tabular-nums; line-height: 1.2;
+}
+.precio-desde .precio-unidad { font-size: .76rem; color: var(--gris); font-weight: 600; white-space: nowrap; }
+.precio-desde.sin-precio {
+  padding: .4rem .55rem; border-radius: 8px; background: var(--ambar-claro);
+  font-size: .74rem; color: var(--ambar-texto); font-weight: 600;
+}
+
+/* Presentaciones: separadas del precio base por una línea; filas compactas. */
+.producto-presentaciones {
+  display: flex; flex-direction: column; gap: .3rem; margin-top: 0; padding-top: .45rem;
+  border-top: 1px dashed var(--borde);
+}
 .producto-presentaciones .pres-header {
-  display: flex; align-items: center; gap: .3rem; font-size: .66rem; color: var(--gris);
-  font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+  display: flex; align-items: center; gap: .3rem; font-size: .66rem; color: var(--gris); font-weight: 650;
 }
+.producto-presentaciones .pres-inactivas {
+  margin-left: auto; padding: .02rem .4rem; border-radius: 5px; cursor: help;
+  background: var(--gris-claro); color: var(--gris); font-size: .62rem; font-weight: 600;
+}
+.pres-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+/* Desplegada no crece sin límite: con 15 presentaciones, la tarjeta haría
+   saltar toda la fila de la rejilla. Se desplaza por dentro. */
+.pres-lista.expandida { max-height: 11.5rem; overflow-y: auto; padding-right: .15rem; }
 .pres-chip {
-  display: flex; justify-content: space-between; align-items: center; gap: .5rem;
-  background: var(--gris-claro); border-radius: 8px; padding: .35rem .55rem; font-size: .78rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .5rem; row-gap: .05rem; align-items: baseline;
+  padding: .25rem .5rem; border-radius: 7px; background: var(--superficie-2); border: 1px solid var(--borde); line-height: 1.3;
+  font-size: .78rem;
 }
-.pres-chip .pres-nombre {
-  color: var(--dark); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.pres-chip .pres-nombre { color: var(--dark); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pres-chip .pres-precio { color: var(--dark); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pres-chip .pres-detalle {
+  grid-column: 1 / -1; font-weight: 500; font-size: .66rem; color: var(--gris);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.pres-chip .pres-precio { color: var(--verde-texto); font-weight: 700; white-space: nowrap; }
-.pres-mas { font-size: .74rem; color: var(--gris); font-weight: 600; }
 .pres-vacio { font-size: .78rem; color: var(--gris); font-style: italic; }
-
-.producto-footer {
-  padding: .7rem 1rem; margin-top: .7rem; border-top: 1px solid var(--borde);
-  display: flex; justify-content: space-between; align-items: center; background: var(--superficie-2);
+button.pres-mas {
+  display: inline-flex; align-items: center; justify-content: center; gap: .25rem; width: 100%;
+  padding: .2rem; border: 1px dashed var(--borde); border-radius: 7px; background: none; cursor: pointer;
+  color: var(--verde-texto); font-size: .72rem; font-weight: 650;
+  transition: background .15s ease, border-color .15s ease;
 }
-.producto-footer .acciones { display: flex; gap: .4rem; }
+button.pres-mas:hover { background: var(--verde-claro); border-color: color-mix(in srgb, var(--verde-500) 40%, var(--borde)); }
+
+/* Pie: estado compacto a la izquierda, acciones del mismo tamaño a la derecha. */
+.producto-footer {
+  display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+  margin-top: .45rem; padding: .4rem .55rem .4rem .75rem; border-top: 1px solid var(--borde); background: var(--superficie-2);
+}
+.producto-estado {
+  display: inline-flex; align-items: center; gap: .35rem; font-size: .72rem; font-weight: 650; white-space: nowrap;
+}
+.producto-estado i { width: 7px; height: 7px; border-radius: 50%; }
+.producto-estado.activo { color: var(--verde-texto); }
+.producto-estado.activo i { background: var(--verde-500, var(--verde)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 20%, transparent); }
+.producto-estado.inactivo { color: var(--gris); }
+.producto-estado.inactivo i { background: var(--rojo); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rojo) 18%, transparent); }
+.producto-footer .acciones { display: flex; gap: .3rem; }
+.producto-footer .btn-icon { width: 30px; height: 30px; border-radius: 50%; }
+.producto-footer .btn-icon:hover:not(:disabled) { transform: none; }
+.producto-footer .btn-icon:focus-visible { outline: 2px solid var(--verde-500); outline-offset: 2px; }
 
 /* ---------- Historial de precios ---------- */
 .historial-lista { display: flex; flex-direction: column; gap: .7rem; max-height: 60vh; overflow-y: auto; }
@@ -2047,25 +2408,6 @@ td .btn-icon,
   .pf-seccion { padding: .9rem .85rem .2rem; }
 }
 
-/* ---------- Tarjeta del catálogo ---------- */
-.precio-desde .precio-unidad { font-size: .76rem; color: var(--gris); font-weight: 600; }
-.precio-desde.sin-precio { font-size: .78rem; color: var(--ambar-texto); font-weight: 600; }
-.producto-presentaciones .pres-inactivas { text-transform: none; font-weight: 600; letter-spacing: 0; }
-.pres-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
-/* Desplegada no crece sin límite: con 15 presentaciones, la tarjeta haría
-   saltar toda la fila de la rejilla. Se desplaza por dentro. */
-.pres-lista.expandida { max-height: 11.5rem; overflow-y: auto; padding-right: .15rem; }
-.pres-chip .pres-nombre { display: flex; flex-direction: column; min-width: 0; }
-.pres-chip .pres-nombre small {
-  font-weight: 500; font-size: .68rem; color: var(--gris);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-button.pres-mas {
-  display: inline-flex; align-items: center; gap: .25rem; align-self: flex-start;
-  border: none; background: none; padding: .15rem 0; cursor: pointer;
-  color: var(--verde-texto); font-size: .76rem; font-weight: 700;
-}
-button.pres-mas:hover { text-decoration: underline; }
 
 /* El editor de producto, central y algo más ancho que el de presentación:
    al abrir una presentación encima, se ve que es una capa sobre el producto. */

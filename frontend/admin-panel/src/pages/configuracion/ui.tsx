@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { AlertTriangle, Check, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, Check, Lock } from "lucide-react";
+import { Cargador } from "../../components/cargador/Cargador";
 
 /**
  * Las piezas con las que se arma cada vista del centro de configuración.
@@ -159,12 +160,9 @@ export function SoloLectura({ children }: { children: ReactNode }) {
   );
 }
 
+/** Atajo de Configuración al cargador común del panel, en su forma compacta. */
 export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
-  return (
-    <div className="cfg-cargando" aria-busy="true">
-      <Loader2 size={16} className="cfg-girar" aria-hidden /> {texto}
-    </div>
-  );
+  return <Cargador variante="compacto" titulo={texto} />;
 }
 
 export function ErrorCarga({ mensaje, onReintentar }: { mensaje: string; onReintentar?: () => void }) {

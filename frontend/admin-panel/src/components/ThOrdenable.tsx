@@ -38,18 +38,27 @@ export function ThOrdenable({ clave, etiqueta, columnaActiva, direccion, onClick
         if (origen && origen !== clave) onMover(origen, clave);
       }}
       onClick={() => onClick(clave)}
+      // Ordenable también con teclado, y el lector de pantalla sabe por cuál.
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick(clave);
+        }
+      }}
+      aria-sort={activa ? (direccion === "asc" ? "ascending" : "descending") : "none"}
     >
       <span>
-        <GripVertical size={12} className="th-orden-agarre" />
+        <GripVertical size={12} className="th-orden-agarre" aria-hidden="true" />
         {etiqueta}
         {activa ? (
           direccion === "asc" ? (
-            <ChevronUp size={13} />
+            <ChevronUp size={13} className="th-orden-activo" aria-hidden="true" />
           ) : (
-            <ChevronDown size={13} />
+            <ChevronDown size={13} className="th-orden-activo" aria-hidden="true" />
           )
         ) : (
-          <ChevronsUpDown size={13} className="th-orden-inactivo" />
+          <ChevronsUpDown size={13} className="th-orden-inactivo" aria-hidden="true" />
         )}
       </span>
     </th>

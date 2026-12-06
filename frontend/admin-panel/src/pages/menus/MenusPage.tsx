@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, Plus, Repeat } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Repeat } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { obtenerMenus, type Menu } from "../../api/menus";
 import { useAuth } from "../../auth/AuthContext";
@@ -8,6 +8,7 @@ import { diaCorto, fechaLocalISO, hoyISO, sumarDias } from "../../utils/fechas";
 import { EditorMenu } from "./EditorMenu";
 import { DIAS, diasLegibles, etiquetaDeEstado, franja } from "./textos";
 import "./menus.css";
+import HeroVista from "../../components/HeroVista";
 
 /** El lunes de la semana de `d`. La semana del negocio empieza en lunes. */
 function lunesDe(d: Date): Date {
@@ -60,32 +61,33 @@ export function MenusPage() {
 
   return (
     <div className="pagina pagina-menus">
-      <div className="cabecera-pagina">
-        <h2>
-          <BookOpen size={18} /> Menús
-        </h2>
-        <div className="acciones">
-          <div className="menus-semana" role="group" aria-label="Semana">
-            <button type="button" className="btn-icon" aria-label="Semana anterior" onClick={() => setLunes(sumarDias(lunes, -7))}>
-              <ChevronLeft size={18} />
-            </button>
-            <button type="button" className="btn secundario sm" onClick={() => setLunes(lunesDe(new Date()))}>
-              Esta semana
-            </button>
-            <button type="button" className="btn-icon" aria-label="Semana siguiente" onClick={() => setLunes(sumarDias(lunes, 7))}>
-              <ChevronRight size={18} />
-            </button>
-            <span className="menus-rango">
-              {diaCorto(dias[0])} – {diaCorto(dias[6])}
-            </span>
-          </div>
-          {puedeEditar && (
-            <button className="btn" onClick={() => setEditor({ id: null, fecha: hoy })}>
-              <Plus size={15} /> Nuevo menú
-            </button>
-          )}
-        </div>
-      </div>
+      <HeroVista
+        titulo="Menús"
+        descripcion="Planea el menú de cada día de la semana y publícalo en la tienda."
+        acciones={
+          <>
+            <div className="menus-semana" role="group" aria-label="Semana">
+              <button type="button" className="btn-icon" aria-label="Semana anterior" onClick={() => setLunes(sumarDias(lunes, -7))}>
+                <ChevronLeft size={18} />
+              </button>
+              <button type="button" className="btn secundario sm" onClick={() => setLunes(lunesDe(new Date()))}>
+                Esta semana
+              </button>
+              <button type="button" className="btn-icon" aria-label="Semana siguiente" onClick={() => setLunes(sumarDias(lunes, 7))}>
+                <ChevronRight size={18} />
+              </button>
+              <span className="menus-rango">
+                {diaCorto(dias[0])} – {diaCorto(dias[6])}
+              </span>
+            </div>
+            {puedeEditar && (
+              <button className="btn" onClick={() => setEditor({ id: null, fecha: hoy })}>
+                <Plus size={15} /> Nuevo menú
+              </button>
+            )}
+          </>
+        }
+      />
 
       {error && <div className="error-box" role="alert">{error}</div>}
 

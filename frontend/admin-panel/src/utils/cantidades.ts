@@ -132,6 +132,58 @@ export function describirRegla(minima: string, incremento: string): string {
   return m === p ? `de ${p} en ${p}` : `desde ${m} · de ${p} en ${p}`;
 }
 
+// ---------------------------------------------------------------- fracciones
+// Quien toma un pedido por teléfono piensa en "media caja" o "una y media",
+// no en 0,5 ni en 1,5. Estas funciones dejan escribir y leer la cantidad así;
+// al servidor sigue llegando el decimal de siempre.
+
+const SIMBOLOS_FRACCION: Record<string, string> = {
+  "½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3",
+  "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8",
+};
+/** Los denominadores que se muestran como fracción; el resto, en decimal. */
+const DENOMINADORES = [2, 4, 3, 8];
+
+/**
+ * Lee "1/2", "1 1/2", "1½", "¾", "1,5", "1.5" o "2". `null` si no se entiende
+ * o es negativa.
+ */
+export function leerCantidadFraccion(texto: string | number | null | undefined): number | null {
+  if (texto === null || texto === undefined) return null;
+  let t = String(texto).trim();
+  for (const [simbolo, fraccion] of Object.entries(SIMBOLOS_FRACCION)) t = t.split(simbolo).join(` ${fraccion}`);
+  t = t.replace(/\s+/g, " ").trim();
+  const mixta = /^(\d+) (\d+)\/(\d+)$/.exec(t);
+  if (mixta) return Number(mixta[3]) > 0 ? Number(mixta[1]) + Number(mixta[2]) / Number(mixta[3]) : null;
+  const fraccion = /^(\d+)\/(\d+)$/.exec(t);
+  if (fraccion) return Number(fraccion[2]) > 0 ? Number(fraccion[1]) / Number(fraccion[2]) : null;
+  const n = leerNumero(t);
+  return n ? n.escalado / ESCALA : null;
+}
+
+/** 0.5 → "1/2"; 1.5 → "1 1/2"; 2 → "2"; 0.3 → "0,3" (sin fracción sencilla). */
+export function cantidadEnFraccion(valor: string | number): string {
+  const n = typeof valor === "number" ? valor : leerCantidadFraccion(valor);
+  if (n === null || !Number.isFinite(n) || n < 0) return String(valor);
+  const entero = Math.floor(n + 1e-9);
+  const resto = n - entero;
+  if (resto < 1e-6) return String(entero);
+  for (const den of DENOMINADORES) {
+    const numerador = Math.round(resto * den);
+    if (numerador > 0 && numerador < den && Math.abs(resto * den - numerador) < 1e-6) {
+      return entero ? `${entero} ${numerador}/${den}` : `${numerador}/${den}`;
+    }
+  }
+  return formatearCantidad(String(Math.round(n * 100) / 100));
+}
+
+/** La cantidad escrita (con o sin fracción) en formato de API, o `null`. */
+export function cantidadFraccionApi(texto: string): string | null {
+  const n = leerCantidadFraccion(texto);
+  if (n === null) return null;
+  return String(Math.round(n * 10 ** MAX_DECIMALES) / 10 ** MAX_DECIMALES);
+}
+
 /** Atajos frecuentes: cubren casi todos los negocios sin pensar en números. */
 export const PRESETS_CANTIDAD = [
   { id: "entero", titulo: "Unidades completas", ejemplo: "1, 2, 3…", minima: "1", incremento: "1", decimales: 0 },

@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
+import HeroVista from "../../components/HeroVista";
 import { ExportMenu } from "./ExportMenu";
 import { useFiltros } from "./filtros";
 import { PeriodSelector } from "./PeriodSelector";
@@ -35,21 +36,23 @@ export function DashboardHeader({ negocio }: { negocio: string | null }) {
   }, []);
 
   return (
-    <header className="db-cabecera">
-      <div className="db-cabecera-fila">
-        <div className="db-cabecera-titulos">
-          <h1>Resumen del negocio</h1>
-          <p>
-            Indicadores generales{negocio ? ` de ${negocio}` : ""}
-            {datos && (
-              <span className="db-actualizado">
-                <span className={`db-actualizado-punto ${actualizando ? "girando" : ""}`} aria-hidden="true" />
-                Actualizado {haceCuanto(datos.generado_en, ahora)}
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="db-cabecera-acciones">
+    <HeroVista
+      incrustado
+      className="db-cabecera"
+      titulo="Resumen del negocio"
+      descripcion={
+        <span className="db-cabecera-titulos-desc">
+          Indicadores generales{negocio ? ` de ${negocio}` : ""}
+          {datos && (
+            <span className="db-actualizado">
+              <span className={`db-actualizado-punto ${actualizando ? "girando" : ""}`} aria-hidden="true" />
+              Actualizado {haceCuanto(datos.generado_en, ahora)}
+            </span>
+          )}
+        </span>
+      }
+      acciones={
+        <>
           <button
             type="button"
             className="db-boton-sec db-boton-icono"
@@ -61,9 +64,10 @@ export function DashboardHeader({ negocio }: { negocio: string | null }) {
             <RefreshCw size={15} className={actualizando ? "girando" : ""} aria-hidden="true" />
           </button>
           <ExportMenu rango={rango} />
-        </div>
-      </div>
+        </>
+      }
+    >
       <PeriodSelector />
-    </header>
+    </HeroVista>
   );
 }

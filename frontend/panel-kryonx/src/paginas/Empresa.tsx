@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { Layers, Users } from "lucide-react";
+import { Layers, UserPlus, Users } from "lucide-react";
 import type {
   MiembroEquipo,
   Negocio,
@@ -40,6 +40,7 @@ import { ProductosEmpresa } from "../componentes/empresas/ProductosEmpresa";
 import { IdentidadCorporativa } from "../componentes/empresas/IdentidadCorporativa";
 import { CabeceraEmpresa } from "../componentes/empresas/CabeceraEmpresa";
 import { DominiosEmpresa } from "../componentes/empresas/DominiosEmpresa";
+import { DarAcceso } from "../componentes/empresas/DarAcceso";
 
 
 export function Empresa() {
@@ -590,6 +591,8 @@ function VistaUsuarios({ negocio, plan, suscripcion }: Contexto) {
   const indicador = usoDe(negocio, plan, suscripcion)[0];
   const [equipo, setEquipo] = useState<MiembroEquipo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dandoAcceso, setDandoAcceso] = useState(false);
+  const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
     let vigente = true;
@@ -600,7 +603,7 @@ function VistaUsuarios({ negocio, plan, suscripcion }: Contexto) {
     return () => {
       vigente = false;
     };
-  }, [negocio.id, equipoDe]);
+  }, [negocio.id, equipoDe, recarga]);
 
   return (
     <div className="grid items-start gap-3 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
@@ -610,10 +613,16 @@ function VistaUsuarios({ negocio, plan, suscripcion }: Contexto) {
       </Tarjeta>
       <Tarjeta
         titulo="Detalle del equipo"
+        accion={
+          <Boton tamano="pequeno" icono={<UserPlus size={14} />} onClick={() => setDandoAcceso(true)}>
+            Dar acceso
+          </Boton>
+        }
         pie={
           <span className="tenue">
-            Solo lectura: las pertenencias se administran desde el panel del propio
-            cliente, que es donde tienen contexto.
+            Desde aquí solo se da acceso al dueño o a un administrador. El resto del
+            equipo lo crea esa persona desde el panel de la empresa, que es donde
+            tiene contexto.
           </span>
         }
       >
@@ -622,7 +631,9 @@ function VistaUsuarios({ negocio, plan, suscripcion }: Contexto) {
         ) : equipo === null ? (
           <Esqueleto alto={80} />
         ) : equipo.length === 0 ? (
-          <EstadoVacio icono={Users} titulo="Sin nadie activo todavía" />
+          <EstadoVacio icono={Users} titulo="Sin nadie activo todavía">
+            Nadie puede entrar al panel de esta empresa. Dale acceso a su dueño para empezar.
+          </EstadoVacio>
         ) : (
           <ul className="flex flex-col gap-2">
             {equipo.map((miembro) => (
@@ -647,6 +658,13 @@ function VistaUsuarios({ negocio, plan, suscripcion }: Contexto) {
           </ul>
         )}
       </Tarjeta>
+      {dandoAcceso && (
+        <DarAcceso
+          negocio={negocio}
+          onCerrar={() => setDandoAcceso(false)}
+          onConcedido={() => setRecarga((n) => n + 1)}
+        />
+      )}
     </div>
   );
 }
