@@ -37,6 +37,7 @@ from .models import (
 )
 from .permisos import EsStaffDePlataforma
 from .serializers import (
+    DarAccesoSerializer,
     AplicarPlantillaSerializer,
     AltaNegocioSerializer,
     CambiarPlanSerializer,
@@ -400,19 +401,22 @@ class NegocioViewSet(BaseDePlataforma):
         suscripcion.save(update_fields=campos)
         return Response(SubscriptionSerializer(suscripcion).data)
 
-    @action(detail=True, methods=["get"])
+    @action(detail=True, methods=["get", "post"])
     def equipo(self, request, pk=None):
         """
-        Quiénes trabajan en este negocio, de solo lectura.
+        GET: quiénes trabajan en este negocio.
+        POST {email, nombre?, rol}: darle acceso a alguien (ver `_dar_acceso`).
 
-        No se edita desde aquí: las pertenencias las administra el propio
-        negocio, que es quien tiene contexto sobre su gente. Esto es solo lo
-        que hace falta para que la plataforma vea cuántos y quiénes son, en vez
-        de solo el número que ya daba `NegocioSerializer.usuarios`.
+        El equipo lo administra el propio negocio, que tiene el contexto sobre
+        su gente. La plataforma solo abre la puerta: un negocio recién creado
+        no tiene a nadie que entre a su panel para dar de alta al resto.
         """
         negocio = Tenant.objects.filter(pk=pk).first()
         if negocio is None:
             return Response({"detail": "No existe ese negocio."}, status=404)
+
+        if request.method == "POST":
+            return self._dar_acceso(request, negocio)
 
         membresias = (
             negocio.memberships.filter(activo=True)
@@ -420,6 +424,80 @@ class NegocioViewSet(BaseDePlataforma):
             .order_by("-rol", "usuario__nombre_usuario")
         )
         return Response(MembershipPlataformaSerializer(membresias, many=True).data)
+
+    def _dar_acceso(self, request, negocio):
+        """
+        Si el correo ya tiene cuenta, se le suma este negocio y conserva su
+        contraseña: entra con la de siempre y cambia de negocio con el
+        selector del panel. Si no, se crea la cuenta con una clave temporal que
+        se muestra UNA vez y que debe cambiar al entrar, igual que cuando la
+        crea el panel del negocio.
+        """
+        from django.contrib.auth import get_user_model  # noqa: PLC0415
+
+        from apps.accounts.permisos import plantilla_de_rol  # noqa: PLC0415
+        from apps.accounts.views import _generar_password_seguro  # noqa: PLC0415
+        from apps.tenancy.models import Membership  # noqa: PLC0415
+
+        entrada = DarAccesoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        Usuario = get_user_model()
+
+        with transaction.atomic():
+            usuario = Usuario.objects.filter(email_usuario__iexact=datos["email"]).first()
+            clave = None
+            if usuario is None:
+                nombre = " ".join((datos.get("nombre") or "").split())
+                if not nombre:
+                    return Response(
+                        {"nombre": ["Escribe el nombre de la persona: es una cuenta nueva."]},
+                        status=400,
+                    )
+                clave = _generar_password_seguro()
+                usuario = Usuario.objects.create_user(
+                    email_usuario=datos["email"],
+                    nombre_usuario=nombre,
+                    password=clave,
+                    rol_usuario="GERENTE" if datos["rol"] == "OWNER" else "ADMIN",
+                    is_staff=True,
+                    debe_cambiar_password=True,
+                )
+            elif not usuario.is_active:
+                return Response(
+                    {"email": ["Esa cuenta está desactivada. Reactívala antes de darle acceso."]},
+                    status=400,
+                )
+            elif not usuario.is_staff:
+                # Sin `is_staff` ningún permiso del panel la deja pasar.
+                usuario.is_staff = True
+                usuario.save(update_fields=["is_staff"])
+
+            pertenencia = Membership.objects.filter(usuario=usuario, tenant=negocio).first()
+            if pertenencia is not None and pertenencia.activo and pertenencia.rol == datos["rol"]:
+                return Response(
+                    {"detail": "Esa persona ya tiene ese acceso a este negocio.", "codigo": "YA_TIENE_ACCESO"},
+                    status=409,
+                )
+            if pertenencia is None:
+                pertenencia = Membership.objects.create(
+                    usuario=usuario,
+                    tenant=negocio,
+                    rol=datos["rol"],
+                    permisos=plantilla_de_rol(datos["rol"]),
+                )
+            else:
+                pertenencia.activo = True
+                pertenencia.rol = datos["rol"]
+                pertenencia.save(update_fields=["activo", "rol"])
+
+        respuesta = {
+            "miembro": MembershipPlataformaSerializer(pertenencia).data,
+            "cuenta_nueva": clave is not None,
+        }
+        if clave:
+            respuesta["password_temporal"] = clave
+        return Response(respuesta, status=201)
 
     @action(detail=True, methods=["get", "post"])
     def dominios(self, request, pk=None):

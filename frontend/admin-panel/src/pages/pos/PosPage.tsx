@@ -21,6 +21,7 @@ import { alertaError, alertaExito, confirmarAccion } from "../../utils/alertas";
 import { CobroModal } from "./CobroModal";
 import { panelesDelPerfil } from "./paneles/registro";
 import { Selector } from "./Selector";
+import HeroVista from "../../components/HeroVista";
 
 /**
  * La caja.
@@ -198,9 +199,7 @@ export function PosPage() {
   if (cargando) {
     return (
       <>
-        <div className="topbar">
-          <h1>Caja</h1>
-        </div>
+        <HeroVista titulo="Caja" descripcion="Cobra ventas en el mostrador, abre y cierra el turno de caja." />
         <div className="contenido">
           <div className="panel">Abriendo la caja…</div>
         </div>
@@ -212,9 +211,7 @@ export function PosPage() {
   if (!turno) {
     return (
       <>
-        <div className="topbar">
-          <h1>Caja</h1>
-        </div>
+        <HeroVista titulo="Caja" descripcion="Cobra ventas en el mostrador, abre y cierra el turno de caja." />
         <div className="contenido">
           <div className="panel" style={{ maxWidth: "26rem" }}>
             <div className="modal-seccion">
@@ -249,19 +246,17 @@ export function PosPage() {
   // ---------- con turno: la caja ----------
   return (
     <>
-      <div className="topbar">
-        <h1>Caja</h1>
-        <div style={{ display: "flex", gap: ".5rem", alignItems: "center" }}>
-          <span className="pres-mas">
-            {turno.ubicacion_nombre} · abierta por {turno.abierto_por}
-          </span>
-          {puedeCerrarCaja && (
+      <HeroVista
+        titulo="Caja"
+        descripcion={`Turno abierto en ${turno.ubicacion_nombre} · abierta por ${turno.abierto_por}`}
+        acciones={
+          puedeCerrarCaja && (
             <button className="btn secundario" onClick={prepararCierre}>
               <Wallet size={15} /> Cerrar caja
             </button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div
         className="contenido caja-reparto"

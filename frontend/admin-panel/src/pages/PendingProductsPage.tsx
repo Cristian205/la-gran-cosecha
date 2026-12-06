@@ -1,6 +1,6 @@
-import { CheckCircle2, PackagePlus, XCircle } from "lucide-react";
+import { CheckCircle2, PackagePlus, RefreshCw, X, XCircle } from "lucide-react";
 import { Paginacion, usePaginacion } from "../components/gestion/Paginacion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   obtenerCategorias,
   obtenerProductosPendientes,
@@ -10,14 +10,16 @@ import {
 import { PendingProductApprovalModal } from "./products/PendingProductApprovalModal";
 import { Tooltip } from "../components/Tooltip";
 import { ColumnPickerButton } from "../components/ColumnPickerButton";
-import { BotonFiltros, FilaFiltros, useFiltrosColumna, type DefsFiltros } from "../components/gestion/FiltrosColumna";
+import { MenuFiltros, useFiltrosColumna, type DefsFiltros } from "../components/gestion/FiltrosColumna";
+import { AccionRedonda, BarraTabla, BotonExportarExcel, type ColumnaExportable } from "../components/gestion/BarraTabla";
 import { ThOrdenable } from "../components/ThOrdenable";
 import { useColumnas } from "../hooks/useColumnas";
 import { useOrdenTabla, type ExtractoresOrden } from "../hooks/useOrdenTabla";
 import type { Categoria, ProductoPendiente, UnidadMedida } from "../types";
-import { extraerMensajeError } from "../utils";
+import { extraerMensajeError, normalizarTexto } from "../utils";
 import { fechaISO } from "../utils/fechas";
 import { alertaError, confirmarRechazo } from "../utils/alertas";
+import HeroVista from "../components/HeroVista";
 
 const DEFINICIONES_PENDIENTES: Record<string, { etiqueta: string; render: (p: ProductoPendiente) => ReactNode }> = {
   producto: { etiqueta: "Producto", render: (p) => p.nombre_personalizado },
@@ -41,7 +43,17 @@ const EXTRACTORES_PENDIENTES: ExtractoresOrden<ProductoPendiente> = {
   fecha: (p) => p.fecha_modificacion,
 };
 
-/** El filtro bajo cada columna (botón «Filtros»). */
+/** Valor de cada columna en el Excel. */
+const EXPORTAR_PENDIENTES: Record<string, Omit<ColumnaExportable<ProductoPendiente>, "clave" | "etiqueta">> = {
+  producto: { valor: (p) => p.nombre_personalizado },
+  cantidad: { valor: (p) => `${p.cantidad} ${p.unidad_nombre || "unid."}` },
+  categoria: { valor: (p) => p.categoria_nombre || "" },
+  pedido: { tipo: "numero", valor: (p) => p.pedido },
+  cliente: { valor: (p) => p.cliente_nombre || "" },
+  fecha: { valor: (p) => fechaISO(p.fecha_modificacion, true) },
+};
+
+/** El filtro de cada columna (botón «Filtros»). */
 const FILTROS_PENDIENTES: DefsFiltros<ProductoPendiente> = {
   producto: { tipo: "texto", valor: (p) => p.nombre_personalizado ?? "" },
   categoria: { tipo: "texto", valor: (p) => p.categoria_nombre ?? "" },
@@ -56,6 +68,7 @@ export function PendingProductsPage() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [unidades, setUnidades] = useState<UnidadMedida[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [busqueda, setBusqueda] = useState("");
   const [aprobando, setAprobando] = useState<ProductoPendiente | null>(null);
   const [rechazandoId, setRechazandoId] = useState<number | null>(null);
   const {
@@ -98,28 +111,87 @@ export function PendingProductsPage() {
     }
   }
 
-  const pag = usePaginacion(ordenar(filtros.aplicar(pendientes), EXTRACTORES_PENDIENTES), "pendientes", [filtros.valores]);
+  // La búsqueda filtra en el navegador, sobre lo que ya se bajó.
+  const lista = useMemo(() => {
+    const termino = normalizarTexto(busqueda.trim());
+    const base = termino
+      ? pendientes.filter((p) =>
+          normalizarTexto(`${p.nombre_personalizado} ${p.cliente_nombre ?? ""} ${p.pedido}`).includes(termino)
+        )
+      : pendientes;
+    return ordenar(filtros.aplicar(base), EXTRACTORES_PENDIENTES);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendientes, busqueda, filtros.aplicar, columnaOrden, direccionOrden]);
+  const pag = usePaginacion(lista, "pendientes", [busqueda, filtros.valores]);
+  const hayFiltros = Boolean(busqueda.trim() || filtros.activos);
 
   return (
     <>
-      <div className="topbar">
-        <h1>Productos pendientes</h1>
-      </div>
+      <HeroVista
+        titulo="Productos pendientes"
+        descripcion="Productos que los clientes escribieron en sus pedidos: apruébalos para el catálogo o recházalos."
+      />
 
       <div className="contenido">
         <div className="panel">
-          <div className="cabecera">
-            <h2>Sugeridos por clientes ({pendientes.length})</h2>
-            <div className="barra-derecha">
-            <BotonFiltros abiertos={filtros.abiertos} activos={filtros.activos} onAlternar={filtros.alternar} />
+          {/* Una sola línea: el buscador y, a la derecha, las acciones. */}
+          <BarraTabla
+            busqueda={{
+              valor: busqueda,
+              onCambiar: setBusqueda,
+              placeholder: "Buscar por producto, cliente o pedido…",
+              etiqueta: "Buscar productos pendientes",
+            }}
+            izquierda={
+              hayFiltros && (
+                <button
+                  type="button"
+                  className="btn-limpiar"
+                  onClick={() => {
+                    setBusqueda("");
+                    filtros.limpiar();
+                  }}
+                >
+                  <X size={14} /> Limpiar filtros
+                </button>
+              )
+            }
+          >
+            <MenuFiltros
+              columnas={columnasVisibles}
+              defs={FILTROS_PENDIENTES}
+              etiquetas={ETIQUETAS_PENDIENTES}
+              valores={filtros.valores}
+              onCambiar={filtros.cambiar}
+              activos={filtros.activos}
+              onLimpiar={filtros.limpiar}
+            />
             <ColumnPickerButton
               estado={columnasEstado}
               etiquetas={ETIQUETAS_PENDIENTES}
               onAlternar={alternarColumna}
               onRestablecer={restablecerColumnas}
+              redondo
             />
-            </div>
-          </div>
+            <BotonExportarExcel
+              titulo="Productos pendientes"
+              archivo="productos_pendientes"
+              columnas={columnasVisibles
+                .filter((c) => EXPORTAR_PENDIENTES[c])
+                .map((c) => ({ clave: c, etiqueta: ETIQUETAS_PENDIENTES[c], ...EXPORTAR_PENDIENTES[c] }))}
+              filas={lista}
+              notas={hayFiltros ? "Lista filtrada, tal como se ve en el panel." : ""}
+              disabled={cargando}
+            />
+            <AccionRedonda
+              icono={RefreshCw}
+              etiqueta="Actualizar"
+              ariaLabel="Actualizar productos pendientes"
+              onClick={cargar}
+              disabled={cargando}
+              girando={cargando}
+            />
+          </BarraTabla>
 
           <div className="tabla-scroll">
             <table>
@@ -138,15 +210,6 @@ export function PendingProductsPage() {
                   ))}
                   <th>Acciones</th>
                 </tr>
-                {filtros.abiertos && (
-                  <FilaFiltros
-                    columnas={columnasVisibles}
-                    defs={FILTROS_PENDIENTES}
-                    etiquetas={ETIQUETAS_PENDIENTES}
-                    valores={filtros.valores}
-                    onCambiar={filtros.cambiar}
-                  />
-                )}
               </thead>
               <tbody>
                 {cargando ? (
@@ -160,6 +223,12 @@ export function PendingProductsPage() {
                       </td>
                     </tr>
                   ))
+                ) : lista.length === 0 && pendientes.length > 0 ? (
+                  <tr>
+                    <td colSpan={1 + columnasVisibles.length} className="vacio">
+                      Ningún producto coincide con la búsqueda o los filtros.
+                    </td>
+                  </tr>
                 ) : pendientes.length === 0 ? (
                   <tr>
                     <td colSpan={1 + columnasVisibles.length} className="vacio">

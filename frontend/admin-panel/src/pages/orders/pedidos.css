@@ -6,16 +6,9 @@
 /* El historial ya no es un panel desplegable: es la tercera pestaña del
    módulo (Pedidos de hoy · Lotes · Historial) y usa los estilos compartidos. */
 
-/* En qué punto del despacho va el pedido (columna «Despacho»). El estado lo
-   deduce el servidor; aquí solo se colorea, y nunca solo con color: el texto
-   dice el estado completo. */
-.celda-logistica { display: inline-flex; flex-direction: column; font-size: 0.78rem; font-weight: 650; color: var(--gris); }
-.celda-logistica small { font-size: 0.72rem; font-weight: 500; color: var(--gris); }
-.celda-logistica.estado-pendiente_planificacion { color: var(--ambar-texto); }
-.celda-logistica.estado-en_lote,
-.celda-logistica.estado-preparado { color: var(--azul-texto); }
-.celda-logistica.estado-confirmado,
-.celda-logistica.estado-entregado { color: var(--verde-texto); }
+/* En qué punto del despacho va el pedido (columna «Despacho»): una pastilla
+   «punto» con el tono de su estado (TONO_LOGISTICO) y, debajo, el lote. */
+.celda-logistica { display: inline-flex; flex-direction: column; align-items: flex-start; }
 
 /* ==========================================================================
    REGISTRAR PEDIDO (RegistrarPedidoModal.tsx)
@@ -88,17 +81,118 @@
 .rp-nuevo input { background: var(--superficie); }
 
 /* ---------- Productos ---------- */
+/* ---------- Producto manual ---------- */
+.rp-manual-abrir { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin-top: .6rem; }
 .rp-boton-manual {
-  display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; padding: .35rem .2rem;
-  border: none; background: none; color: var(--verde); font-weight: 650; font-size: .84rem; cursor: pointer;
+  display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .7rem; margin-left: -.7rem;
+  border: none; border-radius: 8px; background: none; color: var(--verde); font-weight: 650; font-size: .84rem; cursor: pointer;
+  transition: background .15s ease;
 }
-.rp-boton-manual:hover { text-decoration: underline; }
-.rp-manual-form {
-  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: .6rem;
-  margin-top: .65rem; padding: .75rem; border-radius: var(--radio-sm); background: var(--superficie); border: 1px dashed var(--borde);
+.rp-boton-manual:hover { background: var(--verde-claro); }
+.rp-boton-manual:focus-visible { outline: 2px solid var(--verde-500); outline-offset: 1px; }
+/* Confirmación tras agregar: aparece y se va sola. */
+.rp-manual-ok {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .55rem; border-radius: 999px;
+  background: var(--verde-claro); color: var(--verde-texto); font-size: .76rem; font-weight: 600;
+  animation: rp-aparece .25s ease-out;
 }
-.rp-manual-form .campo { margin: 0; }
-.rp-manual-acciones { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .5rem; }
+@keyframes rp-aparece { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+/* La fila recién agregada destella en verde un momento. */
+.rp-linea--nueva { animation: rp-destello 2.4s ease-out; }
+@keyframes rp-destello {
+  0%, 25% { border-color: var(--verde-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 18%, transparent); }
+  100% { border-color: var(--borde); box-shadow: none; }
+}
+
+.rp-manual {
+  margin-top: .65rem; padding: .85rem .9rem .75rem; border: 1px solid var(--borde); border-radius: 12px;
+  background: var(--superficie-2); animation: rp-aparece .2s ease-out;
+}
+.rp-manual-cab { display: flex; align-items: center; gap: .65rem; margin-bottom: .75rem; }
+.rp-manual-icono {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px;
+  background: var(--verde-claro); color: var(--verde-texto);
+}
+.rp-manual-cab h5 { margin: 0; font-size: .9rem; font-weight: 650; color: var(--dark); line-height: 1.25; }
+.rp-manual-cab p { margin: .05rem 0 0; font-size: .76rem; color: var(--gris); }
+
+/* Los cuatro campos en una línea; Producto, el más ancho. */
+.rp-manual-campos {
+  display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(150px, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: .7rem; align-items: start;
+}
+.rp-manual-campo { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.rp-manual-campo label {
+  display: flex; align-items: center; gap: .3rem; margin: 0; font-size: .76rem; font-weight: 600; color: var(--dark);
+}
+.rp-req { color: var(--rojo); font-weight: 700; }
+.rp-opcional { font-size: .68rem; font-weight: 500; color: var(--gris); }
+.rp-manual-campo > input,
+.rp-manual-select select,
+.rp-manual-moneda {
+  width: 100%; height: 36px; min-height: 0; margin: 0; border: 1px solid var(--borde); border-radius: 9px;
+  background: var(--superficie); color: var(--dark); font-size: .85rem;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.rp-manual-campo > input { padding: 0 .7rem; }
+.rp-manual-campo > input:hover,
+.rp-manual-select select:hover:not(:disabled),
+.rp-manual-moneda:hover { border-color: color-mix(in srgb, var(--verde-500) 35%, var(--borde)); }
+.rp-manual-campo > input:focus,
+.rp-manual-select select:focus,
+.rp-manual-moneda:focus-within {
+  outline: none; border-color: var(--verde-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 16%, transparent);
+}
+.rp-manual-campo.con-error > input,
+.rp-manual-campo.con-error .rp-manual-moneda { border-color: var(--rojo); }
+.rp-manual-campo.con-error > input:focus,
+.rp-manual-campo.con-error .rp-manual-moneda:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--rojo) 16%, transparent); }
+
+/* Cantidad: el mismo control de las tarjetas, a lo ancho y a la altura de los demás. */
+.rp-manual .rp-man-cantidad { display: flex; width: 100%; height: 36px; background: var(--superficie); }
+.rp-manual .rp-man-cantidad input { flex: 1; width: auto; min-width: 0; }
+
+/* Unidad: flecha propia y spinner mientras cargan las unidades. */
+.rp-manual-select { position: relative; }
+.rp-manual-select select {
+  padding: 0 2rem 0 .7rem; -webkit-appearance: none; appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .7rem center; background-size: 12px;
+}
+.rp-manual-select select:disabled { cursor: progress; color: var(--gris); opacity: .8; }
+.rp-manual-select.cargando select { background-image: none; }
+.rp-manual-spinner {
+  position: absolute; right: .7rem; top: 50%; margin-top: -7px; color: var(--gris); pointer-events: none;
+  animation: rp-gira .8s linear infinite;
+}
+@keyframes rp-gira { to { transform: rotate(360deg); } }
+
+/* Precio: el símbolo pegado dentro del campo. */
+.rp-manual-moneda { display: flex; align-items: center; overflow: hidden; }
+.rp-manual-moneda span {
+  display: grid; place-items: center; align-self: stretch; padding: 0 .55rem;
+  border-right: 1px solid var(--borde); background: var(--superficie-2); color: var(--gris); font-weight: 650; font-size: .82rem;
+}
+.rp-manual-moneda input {
+  flex: 1; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0 .6rem; border: none; border-radius: 0;
+  background: transparent; color: var(--dark); font-size: .85rem; font-variant-numeric: tabular-nums;
+  box-shadow: none; -moz-appearance: textfield; appearance: textfield;
+}
+.rp-manual-moneda input:focus { outline: none; box-shadow: none; }
+.rp-manual-moneda input::-webkit-outer-spin-button,
+.rp-manual-moneda input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.rp-manual-ayuda, .rp-manual-error { display: block; font-size: .72rem; line-height: 1.3; }
+.rp-manual-ayuda { color: var(--gris); }
+.rp-manual-error { color: var(--rojo-texto); font-weight: 550; }
+
+/* Pie: nota de obligatorios a la izquierda, acciones abajo a la derecha. */
+.rp-manual-pie {
+  display: flex; align-items: center; justify-content: flex-end; gap: .5rem;
+  margin-top: .75rem; padding-top: .65rem; border-top: 1px solid var(--borde);
+}
+.rp-manual-nota { margin-right: auto; font-size: .72rem; color: var(--gris); }
+.rp-manual-pie .btn:disabled { cursor: not-allowed; }
 
 .rp-seleccion-cab { display: flex; align-items: center; gap: .5rem; margin-top: .2rem; }
 .rp-seleccion-cab h4 { margin: 0; font-size: .88rem; font-weight: 700; color: var(--dark); }
@@ -112,48 +206,151 @@
 }
 .rp-vacio--error { border-color: var(--rojo); color: var(--rojo-texto); background: var(--rojo-claro); }
 
-.rp-lineas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+/* ---------- Tarjetas de producto del pedido ----------
+   Una sola línea: imagen · nombre/presentación · cantidad · unidad · subtotal · quitar.
+   Tres niveles de superficie: el modal, la tarjeta (--superficie) y los
+   controles internos (--superficie-2), para que se lean como piezas aparte. */
+.rp-lineas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
 .rp-linea {
-  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 96px auto; align-items: center; gap: .75rem;
-  padding: .55rem .65rem; border: 1px solid var(--borde); border-radius: var(--radio-sm); background: var(--superficie);
+  /* Columnas fijas para unidad y subtotal: cada fila es su propia rejilla y
+     así las de producto y las manuales quedan alineadas entre sí. */
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 92px 108px 32px; align-items: center; gap: .85rem;
+  padding: .5rem .55rem .5rem .5rem; border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie);
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
-.rp-linea-info { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
-.rp-linea-info strong { font-size: .88rem; color: var(--dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rp-linea-pres { font-size: .78rem; color: var(--gris); }
+.rp-linea:hover {
+  border-color: color-mix(in srgb, var(--verde-500) 28%, var(--borde));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 4px 14px -8px rgba(0, 0, 0, .18);
+}
+.rp-linea:focus-within { border-color: color-mix(in srgb, var(--verde-500) 40%, var(--borde)); }
+
+/* Imagen compacta, integrada con la tarjeta: marco fino en vez de caja gris. */
+.rp-linea > .rp-miniatura {
+  width: 44px; height: 44px; border-radius: 10px;
+  background: var(--superficie-2); border-color: color-mix(in srgb, var(--borde) 70%, transparent);
+}
+.rp-linea > .rp-miniatura img { border-radius: inherit; }
+.rp-linea > .rp-miniatura--manual { background: var(--ambar-claro); border-color: transparent; }
+
+/* Nombre · presentación · precio en una sola línea; la presentación se
+   estira y ocupa el espacio libre hasta la cantidad. Si no cabe, baja. */
+.rp-linea-info { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; min-width: 0; }
+.rp-linea-info strong {
+  flex: 0 1 auto; max-width: 40%; font-size: .92rem; font-weight: 600; letter-spacing: -.005em; color: var(--dark);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rp-linea-pres { flex: 1 1 140px; min-width: 0; font-size: .8rem; color: var(--gris); }
 .rp-linea-pres-select {
-  align-self: flex-start; max-width: 100%; padding: .12rem 1.6rem .12rem .45rem; font-size: .78rem;
-  border-radius: 7px; height: auto; min-height: 0;
+  /* Ancho según el texto de la opción elegida, sin estirarse: así no queda
+     hueco dentro del selector. Sin field-sizing, toma el de la opción más larga. */
+  flex: 0 1 auto; field-sizing: content; width: auto; min-width: 0; max-width: 100%; height: 32px; min-height: 0;
+  padding: 0 2rem 0 .7rem; font-size: .8rem; font-weight: 500; color: var(--dark);
+  border: 1px solid var(--borde); border-radius: 8px; background-color: var(--superficie-2);
+  -webkit-appearance: none; appearance: none; cursor: pointer; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .65rem center; background-size: 12px;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
-.rp-linea-unitario { font-size: .74rem; color: var(--gris); }
-.rp-linea-subtotal { text-align: right; font-weight: 700; font-size: .9rem; color: var(--dark); font-variant-numeric: tabular-nums; }
+.rp-linea-pres-select:hover { border-color: color-mix(in srgb, var(--verde-500) 35%, var(--borde)); }
+.rp-linea-pres-select:focus-visible {
+  outline: none; border-color: var(--verde-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 18%, transparent);
+}
+.rp-linea-unitario { flex: none; font-size: .74rem; color: var(--gris); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* La unidad de venta, justo después de la cantidad, para que se lea seguido:
+   "[ 1/2 ] Caja". Etiqueta discreta: no compite con el subtotal. */
+.rp-linea-unidad { display: flex; justify-content: flex-start; min-width: 0; margin-left: -.45rem; }
+.rp-linea-unidad span {
+  max-width: 100%; padding: .2rem .55rem; border-radius: 6px;
+  background: var(--gris-claro); color: color-mix(in srgb, var(--dark) 75%, var(--gris));
+  border: 1px solid var(--borde);
+  font-size: .72rem; font-weight: 600; line-height: 1.25; letter-spacing: .01em; text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* En oscuro --gris-claro casi no se separa de la tarjeta: se aclara el fondo,
+   el borde y el texto para que la etiqueta se vea sin gritar. */
+:root[data-tema="oscuro"] .rp-linea-unidad span {
+  background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #cbd5e1;
+}
+.rp-linea-unidad--vacia span,
+:root[data-tema="oscuro"] .rp-linea-unidad--vacia span { background: transparent; border-color: transparent; color: var(--gris); }
+.rp-ayuda-cantidad { margin: .55rem 0 0; font-size: .76rem; color: var(--gris); }
+.rp-ayuda-cantidad b { color: var(--dark); font-weight: 650; }
+
+/* El subtotal es la cifra que manda en la fila. */
+.rp-linea-subtotal {
+  text-align: right; font-weight: 750; font-size: .98rem; letter-spacing: -.01em; color: var(--dark);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* Quitar: discreto, el rojo solo en el icono; se enciende al pasar el mouse. */
+.rp-linea .btn-icon.peligro {
+  width: 32px; height: 32px; border-radius: 8px; border-color: transparent; background: transparent;
+  color: color-mix(in srgb, var(--rojo-texto) 70%, var(--gris));
+  transition: background .15s ease, color .15s ease, transform .1s ease;
+}
+.rp-linea .btn-icon.peligro:hover:not(:disabled) {
+  background: var(--rojo-claro); border-color: transparent; color: var(--rojo-texto); transform: none;
+}
+.rp-linea .btn-icon.peligro:active:not(:disabled) { transform: scale(.92); }
+.rp-linea .btn-icon.peligro:focus-visible { outline: 2px solid color-mix(in srgb, var(--rojo) 45%, transparent); outline-offset: 1px; }
+
 .rp-linea-nombre-input {
+  flex: 1 1 160px; min-width: 0;
   padding: .15rem .35rem; margin-left: -.35rem; border: 1px solid transparent; border-radius: 6px;
-  font-weight: 650; font-size: .88rem; color: var(--dark); background: transparent;
+  font-weight: 600; font-size: .92rem; color: var(--dark); background: transparent;
+  transition: border-color .15s ease, background-color .15s ease;
 }
-.rp-linea-nombre-input:hover, .rp-linea-nombre-input:focus { border-color: var(--borde); background: var(--superficie); }
+.rp-linea-nombre-input:hover, .rp-linea-nombre-input:focus { border-color: var(--borde); background: var(--superficie-2); }
 .rp-etiqueta-manual {
-  align-self: flex-start; padding: 0 .4rem; border-radius: 999px; font-size: .7rem; font-weight: 650;
+  align-self: center; padding: .05rem .45rem; border-radius: 6px; font-size: .7rem; font-weight: 650;
   background: var(--ambar-claro); color: var(--ambar-texto);
 }
 .rp-linea-precio { display: inline-flex; align-items: center; gap: .2rem; font-size: .76rem; color: var(--gris); }
-.rp-linea-precio input { width: 96px; padding: .12rem .35rem; font-size: .78rem; border-radius: 6px; height: auto; min-height: 0; }
+.rp-linea-precio input {
+  width: 96px; height: 28px; min-height: 0; padding: 0 .4rem; font-size: .78rem; border-radius: 7px;
+  background: var(--superficie-2);
+}
 
+/* Cantidad: cápsula con botones fantasma; el valor en negrita es lo que destaca.
+   El campo es de texto para aceptar 1/2, 1 1/2, 0,25… */
 .rp-cantidad-control {
-  display: inline-flex; align-items: center; border: 1px solid var(--borde); border-radius: 9px;
-  overflow: hidden; background: var(--superficie);
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.rp-cantidad-control:focus-within {
+  border-color: var(--verde-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--verde-500) 16%, transparent);
 }
 .rp-cantidad-control button {
-  display: grid; place-items: center; width: 30px; height: 32px; border: none;
-  background: var(--gris-claro); color: var(--dark); cursor: pointer;
+  display: grid; place-items: center; width: 28px; height: 28px; border: none; border-radius: 7px;
+  background: transparent; color: var(--gris); cursor: pointer;
+  transition: background .15s ease, color .15s ease, transform .1s ease;
 }
 .rp-cantidad-control button:hover { background: var(--verde-claro); color: var(--verde-texto); }
+.rp-cantidad-control button:active { transform: scale(.9); }
+.rp-cantidad-control button:focus-visible { outline: 2px solid var(--verde-500); outline-offset: -1px; }
 .rp-cantidad-control input {
-  width: 58px; height: 32px; padding: 0 .3rem; border: none; border-radius: 0; text-align: center;
-  font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield;
+  width: 58px; height: 28px; min-height: 0; padding: 0 .25rem; border: none; border-radius: 6px; text-align: center;
+  background: transparent; color: var(--dark); font-size: .92rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; box-shadow: none;
 }
+.rp-cantidad-control input:focus { outline: none; box-shadow: none; background: var(--superficie); }
 .rp-cantidad-control input::-webkit-outer-spin-button,
 .rp-cantidad-control input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .rp-cantidad-control.campo-invalido { border-color: var(--rojo); }
+.rp-cantidad-control.campo-invalido:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--rojo) 16%, transparent); }
+.rp-cantidad-control.campo-invalido input { color: var(--rojo-texto); }
+
+/* Pantallas medianas: misma línea, todo un poco más compacto. */
+@media (max-width: 900px) {
+  .rp-linea { grid-template-columns: 40px minmax(0, 1fr) auto 76px 92px 30px; gap: .6rem; }
+  .rp-linea > .rp-miniatura { width: 40px; height: 40px; }
+  .rp-cantidad-control button { width: 26px; }
+  .rp-cantidad-control input { width: 48px; }
+  .rp-linea-subtotal { font-size: .92rem; }
+}
 
 /* ---------- Confirmación ---------- */
 .rp-resumen-cliente { display: flex; align-items: center; gap: .85rem; }
@@ -206,17 +403,22 @@
   .modal.rp-modal footer .btn { white-space: nowrap; }
   .rp-total { width: 100%; flex-direction: row; align-items: baseline; justify-content: space-between; margin: 0 0 .5rem; }
   .rp-linea {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    grid-template-areas: "img info borrar" "cant cant subtotal";
+    grid-template-columns: 40px auto minmax(0, 1fr) auto;
+    grid-template-areas: "img info info borrar" "cant cant unidad subtotal";
     row-gap: .5rem;
   }
   .rp-linea > .rp-miniatura { grid-area: img; }
   .rp-linea > .rp-linea-info { grid-area: info; }
+  .rp-linea > .rp-linea-unidad { grid-area: unidad; justify-content: flex-start; }
   .rp-linea > .rp-cantidad-control { grid-area: cant; justify-self: start; }
   .rp-linea > .rp-linea-subtotal { grid-area: subtotal; }
   .rp-linea > :last-child { grid-area: borrar; }
-  .rp-manual-form { grid-template-columns: 1fr 1fr; }
-  .rp-manual-form .campo:first-child { grid-column: 1 / -1; }
+  /* Producto manual: Producto a lo ancho, Cantidad y Unidad juntas, Precio debajo; acciones a lo ancho. */
+  .rp-manual-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rp-manual-campo--producto, .rp-manual-campo:last-child { grid-column: 1 / -1; }
+  .rp-manual-pie { flex-wrap: wrap; }
+  .rp-manual-nota { width: 100%; }
+  .rp-manual-pie .btn { flex: 1; justify-content: center; }
   .rp-canal-opciones { grid-template-columns: 1fr; }
   .rp-cliente-tarjeta { flex-wrap: wrap; }
 }

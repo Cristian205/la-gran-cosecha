@@ -33,6 +33,7 @@ import { Tooltip } from "../../components/Tooltip";
 import type { Cliente, Presentacion, Producto, UnidadMedida } from "../../types";
 import { extraerMensajeError, formatoPrecio } from "../../utils";
 import { alertaError, confirmarDescartar } from "../../utils/alertas";
+import { cantidadEnFraccion, cantidadFraccionApi, leerCantidadFraccion } from "../../utils/cantidades";
 
 /** Una línea de catálogo del pedido que se está apuntando. */
 interface Linea {
@@ -67,6 +68,24 @@ const CANALES: { valor: CanalPedido; etiqueta: string; Icono: typeof Phone }[] =
 const MANUAL_VACIO = { nombre: "", cantidad: "1", precio: "", unidadId: null as number | null };
 
 const num = (v: string | number | null | undefined) => Number(v || 0);
+/** Una cantidad como se escribe en el campo ("1/2", "1 1/2", "1,5"); 0 si no se entiende. */
+const cant = (v: string | number | null | undefined) => leerCantidadFraccion(v) ?? 0;
+/** Al salir del campo, la cantidad se reescribe como fracción si se entiende: "1,5" → "1 1/2". */
+const normalizarCantidad = (texto: string) =>
+  leerCantidadFraccion(texto) === null ? texto : cantidadEnFraccion(texto);
+/**
+ * − / + de un producto manual: de media en media, como un producto de catálogo
+ * con incremento 0,5 (1 → 1/2 → 1 → 1 1/2 → 2…). No baja de 1/2; si ya está
+ * por debajo (p. ej. 1/4 escrito a mano), el − no lo cambia.
+ */
+const PASO_MANUAL = 0.5;
+function pasoManual(texto: string, signo: 1 | -1): string {
+  const actual = cant(texto);
+  const siguiente = Math.round((actual + signo * PASO_MANUAL) * 1000) / 1000;
+  if (siguiente < PASO_MANUAL) return signo < 0 ? texto : cantidadEnFraccion(PASO_MANUAL);
+  return cantidadEnFraccion(siguiente);
+}
+const AYUDA_CANTIDAD ="Escribe la cantidad en número o fracción: 2, 1/2, 1 1/2, 3/4";
 
 /** Cómo se nombra un cliente: por su negocio si lo tiene; si no, por la persona. */
 function tituloCliente(c: { nombre_cliente: string; negocio_cliente?: string }): string {
@@ -127,6 +146,11 @@ export function RegistrarPedidoModal({
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [manuales, setManuales] = useState<Manual[]>([]);
   const [formManual, setFormManual] = useState<typeof MANUAL_VACIO | null>(null);
+  /** Campos del formulario manual ya visitados: sus errores se muestran desde entonces. */
+  const [manualTocado, setManualTocado] = useState<Partial<Record<"nombre" | "cantidad" | "precio", boolean>>>({});
+  /** Último producto manual añadido: aviso de confirmación y fila resaltada. */
+  const [manualAgregado, setManualAgregado] = useState<{ id: number; nombre: string } | null>(null);
+  const guardandoManual = useRef(false);
   const [unidades, setUnidades] = useState<UnidadMedida[] | null>(null);
   const siguienteManual = useRef(1);
 
@@ -205,9 +229,9 @@ export function RegistrarPedidoModal({
       if (ya) {
         // Repetir el mismo artículo suma su mínimo en vez de crear otra línea.
         const paso = Number(presentacion.incremento_cantidad) || 1;
-        return prev.map((l) => (l.clave === clave ? { ...l, cantidad: String(num(l.cantidad) + paso) } : l));
+        return prev.map((l) => (l.clave === clave ? { ...l, cantidad: cantidadEnFraccion(cant(l.cantidad) + paso) } : l));
       }
-      return [...prev, { clave, producto, presentacion, cantidad: presentacion.cantidad_minima || "1" }];
+      return [...prev, { clave, producto, presentacion, cantidad: cantidadEnFraccion(presentacion.cantidad_minima || "1") }];
     });
     setBuscaProducto("");
   }
@@ -220,8 +244,8 @@ export function RegistrarPedidoModal({
   function pasoCantidad(l: Linea, signo: 1 | -1) {
     const paso = Number(l.presentacion.incremento_cantidad) || 1;
     const minimo = Number(l.presentacion.cantidad_minima) || paso;
-    const siguiente = Math.max(minimo, Math.round((num(l.cantidad) + signo * paso) * 1000) / 1000);
-    cambiarCantidad(l.clave, String(siguiente));
+    const siguiente = Math.max(minimo, Math.round((cant(l.cantidad) + signo * paso) * 1000) / 1000);
+    cambiarCantidad(l.clave, cantidadEnFraccion(siguiente));
   }
 
   /** Otra presentación del mismo producto; si ya estaba en el pedido, se suman. */
@@ -234,7 +258,7 @@ export function RegistrarPedidoModal({
       if (existente) {
         return prev
           .filter((x) => x.clave !== l.clave)
-          .map((x) => (x.clave === clave ? { ...x, cantidad: String(num(x.cantidad) + num(l.cantidad)) } : x));
+          .map((x) => (x.clave === clave ? { ...x, cantidad: cantidadEnFraccion(cant(x.cantidad) + cant(l.cantidad)) } : x));
       }
       return prev.map((x) => (x.clave === l.clave ? { ...x, clave, presentacion } : x));
     });
@@ -244,29 +268,56 @@ export function RegistrarPedidoModal({
     setLineas((prev) => prev.filter((l) => l.clave !== clave));
   }
 
+  function abrirManual() {
+    setFormManual({ ...MANUAL_VACIO });
+    setManualTocado({});
+    setManualAgregado(null);
+  }
+
   function guardarManual() {
     if (!formManual) return;
-    if (!formManual.nombre.trim() || num(formManual.cantidad) <= 0) return;
-    setManuales((prev) => [...prev, { id: siguienteManual.current++, ...formManual, nombre: formManual.nombre.trim() }]);
+    // Doble clic o Enter repetido: el segundo intento llega con el mismo
+    // formulario antes de que React lo cierre y duplicaría el producto.
+    if (guardandoManual.current) return;
+    if (!formManual.nombre.trim() || cant(formManual.cantidad) <= 0 || num(formManual.precio) < 0) {
+      setManualTocado({ nombre: true, cantidad: true, precio: true });
+      return;
+    }
+    guardandoManual.current = true;
+    const id = siguienteManual.current++;
+    const nombre = formManual.nombre.trim();
+    setManuales((prev) => [...prev, { id, ...formManual, nombre, cantidad: normalizarCantidad(formManual.cantidad) }]);
     setFormManual(null);
+    setManualAgregado({ id, nombre });
+    window.setTimeout(() => (guardandoManual.current = false), 400);
   }
+
+  // El aviso "agregado" y el resaltado de la fila nueva se apagan solos.
+  useEffect(() => {
+    if (!manualAgregado) return;
+    const t = window.setTimeout(() => setManualAgregado(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [manualAgregado]);
 
   function cambiarManual(id: number, cambio: Partial<Manual>) {
     setManuales((prev) => prev.map((m) => (m.id === id ? { ...m, ...cambio } : m)));
   }
 
   // ---------------------------------------------------------------- derivados
-  const subtotalLinea = (l: Linea) => num(l.cantidad) * num(l.presentacion.precio_unitario);
-  const subtotalManual = (m: Manual) => num(m.cantidad) * num(m.precio);
+  const subtotalLinea = (l: Linea) => cant(l.cantidad) * num(l.presentacion.precio_unitario);
+  const subtotalManual = (m: Manual) => cant(m.cantidad) * num(m.precio);
   const total =
     lineas.reduce((s, l) => s + subtotalLinea(l), 0) + manuales.reduce((s, m) => s + subtotalManual(m), 0);
   const cantidadProductos = lineas.length + manuales.length;
-  const nombreUnidad = (id: number | null) => unidades?.find((u) => u.id === id)?.abreviatura_unidad ?? "";
+  const nombreUnidadLargo = (id: number | null) => unidades?.find((u) => u.id === id)?.nombre_unidad ?? "";
+  /** "1 1/2 Caja": la cantidad como fracción y, detrás, en qué se cuenta. */
+  const cantidadConUnidad = (cantidad: string, unidad?: string) =>
+    `${leerCantidadFraccion(cantidad) === null ? cantidad : cantidadEnFraccion(cantidad)}${unidad ? ` ${unidad}` : ""}`;
 
   const hayCliente = modoCliente === "existente" ? elegido !== null : nuevo.nombre.trim() !== "";
-  const lineasInvalidas = new Set(lineas.filter((l) => !(num(l.cantidad) > 0)).map((l) => l.clave));
+  const lineasInvalidas = new Set(lineas.filter((l) => !(cant(l.cantidad) > 0)).map((l) => l.clave));
   const manualesInvalidos = new Set(
-    manuales.filter((m) => !m.nombre.trim() || !(num(m.cantidad) > 0) || num(m.precio) < 0).map((m) => m.id)
+    manuales.filter((m) => !m.nombre.trim() || !(cant(m.cantidad) > 0) || num(m.precio) < 0).map((m) => m.id)
   );
   const productosValidos = cantidadProductos > 0 && lineasInvalidas.size === 0 && manualesInvalidos.size === 0;
 
@@ -335,10 +386,11 @@ export function RegistrarPedidoModal({
     if (!validar("cliente")) return setPaso("cliente");
     if (!validar("productos")) return setPaso("productos");
     const payload: RegistrarPedidoPayload = {
-      items: lineas.map((l) => ({ presentacion_id: l.presentacion.id, cantidad: l.cantidad })),
+      // El campo admite "1 1/2"; al servidor le llega el decimal ("1.5").
+      items: lineas.map((l) => ({ presentacion_id: l.presentacion.id, cantidad: cantidadFraccionApi(l.cantidad) ?? l.cantidad })),
       personalizados: manuales.map((m) => ({
         nombre: m.nombre,
-        cantidad: m.cantidad,
+        cantidad: cantidadFraccionApi(m.cantidad) ?? m.cantidad,
         ...(m.precio.trim() ? { precio_unitario: m.precio } : {}),
         unidad_id: m.unidadId,
       })),
@@ -510,77 +562,179 @@ export function RegistrarPedidoModal({
             )}
 
             {formManual ? (
-              <div className="rp-manual-form" role="group" aria-label="Producto manual">
-                <div className="campo">
-                  <label htmlFor="rp-man-nombre">Producto *</label>
-                  <input
-                    id="rp-man-nombre"
-                    type="text"
-                    autoFocus
-                    value={formManual.nombre}
-                    onChange={(e) => setFormManual({ ...formManual, nombre: e.target.value })}
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), guardarManual())}
-                    placeholder="Lo que no está en el catálogo"
-                  />
-                </div>
-                <div className="campo">
-                  <label htmlFor="rp-man-cant">Cantidad *</label>
-                  <input
-                    id="rp-man-cant"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    value={formManual.cantidad}
-                    onChange={(e) => setFormManual({ ...formManual, cantidad: e.target.value })}
-                  />
-                </div>
-                <div className="campo">
-                  <label htmlFor="rp-man-unidad">Unidad</label>
-                  <select
-                    id="rp-man-unidad"
-                    value={formManual.unidadId ?? ""}
-                    onChange={(e) => setFormManual({ ...formManual, unidadId: e.target.value ? Number(e.target.value) : null })}
-                  >
-                    <option value="">{unidades ? "Sin unidad" : "Cargando…"}</option>
-                    {unidades?.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.nombre_unidad}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="campo">
-                  <label htmlFor="rp-man-precio">Precio unitario</label>
-                  <input
-                    id="rp-man-precio"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    value={formManual.precio}
-                    onChange={(e) => setFormManual({ ...formManual, precio: e.target.value })}
-                    placeholder="Opcional"
-                  />
-                </div>
-                <div className="rp-manual-acciones">
-                  <button type="button" className="btn secundario sm" onClick={() => setFormManual(null)}>
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn primario sm"
-                    onClick={guardarManual}
-                    disabled={!formManual.nombre.trim() || !(num(formManual.cantidad) > 0)}
-                  >
-                    <Plus size={15} /> Añadir
-                  </button>
-                </div>
-              </div>
+              (() => {
+                const errNombre = manualTocado.nombre && !formManual.nombre.trim() ? "Escribe el nombre del producto." : "";
+                const errCantidad =
+                  (manualTocado.cantidad || formManual.cantidad.trim()) && !(cant(formManual.cantidad) > 0)
+                    ? "Escribe una cantidad mayor que cero, como 2, 1/2 o 1 1/2."
+                    : "";
+                const errPrecio = manualTocado.precio && num(formManual.precio) < 0 ? "El precio no puede ser negativo." : "";
+                const listo = formManual.nombre.trim() !== "" && cant(formManual.cantidad) > 0 && num(formManual.precio) >= 0;
+                return (
+                  <section className="rp-manual" aria-labelledby="rp-manual-titulo">
+                    <header className="rp-manual-cab">
+                      <span className="rp-manual-icono" aria-hidden>
+                        <PencilLine size={16} />
+                      </span>
+                      <div>
+                        <h5 id="rp-manual-titulo">Agregar producto manual</h5>
+                        <p>Producto que no se encuentra en el catálogo</p>
+                      </div>
+                    </header>
+
+                    <div className="rp-manual-campos">
+                      <div className={`rp-manual-campo rp-manual-campo--producto ${errNombre ? "con-error" : ""}`}>
+                        <label htmlFor="rp-man-nombre">
+                          Producto <span className="rp-req" aria-hidden>*</span>
+                        </label>
+                        <input
+                          id="rp-man-nombre"
+                          type="text"
+                          autoFocus
+                          autoComplete="off"
+                          value={formManual.nombre}
+                          onChange={(e) => setFormManual({ ...formManual, nombre: e.target.value })}
+                          onBlur={() => setManualTocado((t) => ({ ...t, nombre: true }))}
+                          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), guardarManual())}
+                          placeholder="Ej.: Bolsa de hielo"
+                          required
+                          aria-invalid={!!errNombre || undefined}
+                          aria-describedby={errNombre ? "rp-man-nombre-error" : undefined}
+                        />
+                        {errNombre && (
+                          <small className="rp-manual-error" id="rp-man-nombre-error" role="alert">
+                            {errNombre}
+                          </small>
+                        )}
+                      </div>
+
+                      <div className={`rp-manual-campo ${errCantidad ? "con-error" : ""}`}>
+                        <label htmlFor="rp-man-cant">
+                          Cantidad <span className="rp-req" aria-hidden>*</span>
+                        </label>
+                        <div className={`rp-cantidad-control rp-man-cantidad ${errCantidad ? "campo-invalido" : ""}`}>
+                          <button
+                            type="button"
+                            onClick={() => setFormManual({ ...formManual, cantidad: pasoManual(formManual.cantidad, -1) })}
+                            aria-label="Menos"
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <input
+                            id="rp-man-cant"
+                            type="text"
+                            inputMode="text"
+                            autoComplete="off"
+                            value={formManual.cantidad}
+                            onChange={(e) => setFormManual({ ...formManual, cantidad: e.target.value })}
+                            onBlur={(e) => {
+                              setManualTocado((t) => ({ ...t, cantidad: true }));
+                              setFormManual({ ...formManual, cantidad: normalizarCantidad(e.target.value) });
+                            }}
+                            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), guardarManual())}
+                            placeholder="1/2"
+                            title={AYUDA_CANTIDAD}
+                            required
+                            aria-invalid={!!errCantidad || undefined}
+                            aria-describedby="rp-man-cant-ayuda"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setFormManual({ ...formManual, cantidad: pasoManual(formManual.cantidad, 1) })}
+                            aria-label="Más"
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                        <small
+                          id="rp-man-cant-ayuda"
+                          className={errCantidad ? "rp-manual-error" : "rp-manual-ayuda"}
+                          role={errCantidad ? "alert" : undefined}
+                        >
+                          {errCantidad ||
+                            `Se pedirá: ${cantidadConUnidad(formManual.cantidad, nombreUnidadLargo(formManual.unidadId) || undefined)}`}
+                        </small>
+                      </div>
+
+                      <div className="rp-manual-campo">
+                        <label htmlFor="rp-man-unidad">
+                          Unidad <span className="rp-opcional">Opcional</span>
+                        </label>
+                        <div className={`rp-manual-select ${unidades ? "" : "cargando"}`}>
+                          <select
+                            id="rp-man-unidad"
+                            value={formManual.unidadId ?? ""}
+                            disabled={!unidades}
+                            aria-busy={!unidades || undefined}
+                            onChange={(e) =>
+                              setFormManual({ ...formManual, unidadId: e.target.value ? Number(e.target.value) : null })
+                            }
+                          >
+                            <option value="">{unidades ? "Sin unidad" : "Cargando unidades…"}</option>
+                            {unidades?.map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.nombre_unidad}
+                              </option>
+                            ))}
+                          </select>
+                          {!unidades && <Loader2 size={14} className="rp-manual-spinner" aria-hidden />}
+                        </div>
+                      </div>
+
+                      <div className={`rp-manual-campo ${errPrecio ? "con-error" : ""}`}>
+                        <label htmlFor="rp-man-precio">
+                          Precio unitario <span className="rp-opcional">Opcional</span>
+                        </label>
+                        <div className="rp-manual-moneda">
+                          <span aria-hidden>$</span>
+                          <input
+                            id="rp-man-precio"
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="any"
+                            value={formManual.precio}
+                            onChange={(e) => setFormManual({ ...formManual, precio: e.target.value })}
+                            onBlur={() => setManualTocado((t) => ({ ...t, precio: true }))}
+                            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), guardarManual())}
+                            placeholder="0"
+                            aria-invalid={!!errPrecio || undefined}
+                            aria-describedby={errPrecio ? "rp-man-precio-error" : undefined}
+                          />
+                        </div>
+                        {errPrecio && (
+                          <small className="rp-manual-error" id="rp-man-precio-error" role="alert">
+                            {errPrecio}
+                          </small>
+                        )}
+                      </div>
+                    </div>
+
+                    <footer className="rp-manual-pie">
+                      <small className="rp-manual-nota">
+                        <span className="rp-req" aria-hidden>*</span> Obligatorio
+                      </small>
+                      <button type="button" className="btn secundario sm" onClick={() => setFormManual(null)}>
+                        Cancelar
+                      </button>
+                      <button type="button" className="btn primario sm" onClick={guardarManual} disabled={!listo}>
+                        <Plus size={15} /> Agregar
+                      </button>
+                    </footer>
+                  </section>
+                );
+              })()
             ) : (
-              <button type="button" className="rp-boton-manual" onClick={() => setFormManual({ ...MANUAL_VACIO })}>
-                <PencilLine size={15} /> Agregar producto manual
-              </button>
+              <div className="rp-manual-abrir">
+                <button type="button" className="rp-boton-manual" onClick={abrirManual}>
+                  <PencilLine size={15} /> Agregar producto manual
+                </button>
+                {manualAgregado && (
+                  <span className="rp-manual-ok" role="status">
+                    <Check size={14} /> «{manualAgregado.nombre}» se agregó al pedido
+                  </span>
+                )}
+              </div>
             )}
           </div>
 
@@ -617,35 +771,38 @@ export function RegistrarPedidoModal({
                         >
                           {otras.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.nombre_presentacion} · {formatoPrecio(p.precio_unitario)}
+                              {/* Con la unidad: "Tommy · $3.500" y "Tommy · $3.000" se distinguían solo por el precio. */}
+                              {p.nombre_presentacion} · {p.unidad_venta_nombre || p.unidad_venta_abreviatura} ·{" "}
+                              {formatoPrecio(p.precio_unitario)}
                             </option>
                           ))}
                         </select>
                       ) : (
                         <span className="rp-linea-pres">{l.presentacion.nombre_presentacion}</span>
                       )}
-                      <span className="rp-linea-unitario">
-                        {formatoPrecio(l.presentacion.precio_unitario)} /{" "}
-                        {l.presentacion.unidad_venta_abreviatura || l.presentacion.unidad_venta_nombre}
-                      </span>
                     </div>
                     <div className={`rp-cantidad-control ${invalida ? "campo-invalido" : ""}`}>
                       <button type="button" onClick={() => pasoCantidad(l, -1)} aria-label={`Menos ${l.producto.nombre_producto}`}>
                         <Minus size={14} />
                       </button>
                       <input
-                        type="number"
-                        inputMode="decimal"
-                        min={l.presentacion.cantidad_minima || "0"}
-                        step={l.presentacion.incremento_cantidad || "1"}
+                        type="text"
+                        autoComplete="off"
                         value={l.cantidad}
                         onChange={(e) => cambiarCantidad(l.clave, e.target.value)}
-                        aria-label={`Cantidad de ${l.producto.nombre_producto}`}
+                        onBlur={(e) => cambiarCantidad(l.clave, normalizarCantidad(e.target.value))}
+                        placeholder="1/2"
+                        title={AYUDA_CANTIDAD}
+                        aria-label={`Cantidad de ${l.producto.nombre_producto}, en ${l.presentacion.unidad_venta_nombre}`}
+                        aria-describedby="rp-ayuda-cantidad"
                         aria-invalid={invalida || undefined}
                       />
                       <button type="button" onClick={() => pasoCantidad(l, 1)} aria-label={`Más ${l.producto.nombre_producto}`}>
                         <Plus size={14} />
                       </button>
+                    </div>
+                    <div className="rp-linea-unidad" title={`Unidad de venta: ${l.presentacion.unidad_venta_nombre}`}>
+                      <span>{l.presentacion.unidad_venta_nombre || l.presentacion.unidad_venta_abreviatura}</span>
                     </div>
                     <span className="rp-linea-subtotal">{formatoPrecio(subtotalLinea(l))}</span>
                     <Tooltip label="Quitar del pedido">
@@ -664,7 +821,7 @@ export function RegistrarPedidoModal({
               {manuales.map((m) => {
                 const invalido = manualesInvalidos.has(m.id);
                 return (
-                  <li key={`m-${m.id}`} className="rp-linea rp-linea--manual">
+                  <li key={`m-${m.id}`} className={`rp-linea rp-linea--manual ${manualAgregado?.id === m.id ? "rp-linea--nueva" : ""}`}>
                     <span className="rp-miniatura rp-miniatura--manual" aria-hidden>
                       <PencilLine size={16} />
                     </span>
@@ -675,7 +832,7 @@ export function RegistrarPedidoModal({
                         onChange={(e) => cambiarManual(m.id, { nombre: e.target.value })}
                         aria-label="Nombre del producto manual"
                       />
-                      <span className="rp-etiqueta-manual">Manual{m.unidadId ? ` · ${nombreUnidad(m.unidadId)}` : ""}</span>
+                      <span className="rp-etiqueta-manual">Manual</span>
                       <label className="rp-linea-precio">
                         $
                         <input
@@ -693,28 +850,36 @@ export function RegistrarPedidoModal({
                     <div className={`rp-cantidad-control ${invalido ? "campo-invalido" : ""}`}>
                       <button
                         type="button"
-                        onClick={() => cambiarManual(m.id, { cantidad: String(Math.max(1, num(m.cantidad) - 1)) })}
+                        onClick={() => cambiarManual(m.id, { cantidad: pasoManual(m.cantidad, -1) })}
                         aria-label={`Menos ${m.nombre}`}
                       >
                         <Minus size={14} />
                       </button>
                       <input
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="any"
+                        type="text"
+                        autoComplete="off"
                         value={m.cantidad}
                         onChange={(e) => cambiarManual(m.id, { cantidad: e.target.value })}
-                        aria-label={`Cantidad de ${m.nombre}`}
+                        onBlur={(e) => cambiarManual(m.id, { cantidad: normalizarCantidad(e.target.value) })}
+                        placeholder="1/2"
+                        title={AYUDA_CANTIDAD}
+                        aria-label={`Cantidad de ${m.nombre}${m.unidadId ? `, en ${nombreUnidadLargo(m.unidadId)}` : ""}`}
+                        aria-describedby="rp-ayuda-cantidad"
                         aria-invalid={invalido || undefined}
                       />
                       <button
                         type="button"
-                        onClick={() => cambiarManual(m.id, { cantidad: String(num(m.cantidad) + 1) })}
+                        onClick={() => cambiarManual(m.id, { cantidad: pasoManual(m.cantidad, 1) })}
                         aria-label={`Más ${m.nombre}`}
                       >
                         <Plus size={14} />
                       </button>
+                    </div>
+                    <div
+                      className={`rp-linea-unidad ${m.unidadId ? "" : "rp-linea-unidad--vacia"}`}
+                      title={m.unidadId ? `Unidad de venta: ${nombreUnidadLargo(m.unidadId)}` : "Sin unidad de venta"}
+                    >
+                      <span>{m.unidadId ? nombreUnidadLargo(m.unidadId) : "—"}</span>
                     </div>
                     <span className="rp-linea-subtotal">{m.precio.trim() ? formatoPrecio(subtotalManual(m)) : "—"}</span>
                     <Tooltip label="Quitar del pedido">
@@ -732,9 +897,15 @@ export function RegistrarPedidoModal({
               })}
             </ul>
           )}
+          {cantidadProductos > 0 && (
+            <p className="rp-ayuda-cantidad" id="rp-ayuda-cantidad">
+              Puedes escribir fracciones: <b>1/2</b>, <b>1 1/2</b> o <b>3/4</b> (también 0,5). La unidad de venta va al
+              lado: «1/2 Caja» es media caja.
+            </p>
+          )}
           {intento.productos && cantidadProductos > 0 && !productosValidos && (
             <p className="campo-error" role="alert">
-              Revisa las cantidades marcadas: deben ser mayores que cero.
+              Revisa las cantidades marcadas: escribe un número mayor que cero, como 2, 1/2 o 1 1/2.
             </p>
           )}
         </section>
@@ -788,7 +959,9 @@ export function RegistrarPedidoModal({
                       {l.producto.nombre_producto}
                       <small> · {l.presentacion.nombre_presentacion}</small>
                     </td>
-                    <td className="num">{l.cantidad}</td>
+                    <td className="num">
+                      {cantidadConUnidad(l.cantidad, l.presentacion.unidad_venta_nombre || l.presentacion.unidad_venta_abreviatura)}
+                    </td>
                     <td className="num">{formatoPrecio(l.presentacion.precio_unitario)}</td>
                     <td className="num">{formatoPrecio(subtotalLinea(l))}</td>
                   </tr>
@@ -797,9 +970,9 @@ export function RegistrarPedidoModal({
                   <tr key={`m-${m.id}`}>
                     <td>
                       {m.nombre}
-                      <small> · manual{m.unidadId ? ` · ${nombreUnidad(m.unidadId)}` : ""}</small>
+                      <small> · manual</small>
                     </td>
-                    <td className="num">{m.cantidad}</td>
+                    <td className="num">{cantidadConUnidad(m.cantidad, nombreUnidadLargo(m.unidadId))}</td>
                     <td className="num">{m.precio.trim() ? formatoPrecio(m.precio) : "—"}</td>
                     <td className="num">{m.precio.trim() ? formatoPrecio(subtotalManual(m)) : "—"}</td>
                   </tr>

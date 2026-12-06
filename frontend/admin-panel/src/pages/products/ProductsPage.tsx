@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { comprobacionesSeo, nivelSeo } from "./SeoProducto";
 import { useSearchParams } from "react-router-dom";
+import HeroVista from "../../components/HeroVista";
+import { Cargador } from "../../components/cargador/Cargador";
+import { MenuFiltros } from "../../components/gestion/FiltrosColumna";
+import { AccionRedonda, BarraTabla, BotonExportarExcel } from "../../components/gestion/BarraTabla";
+import { useProgresoTareas, type TareaDeCarga } from "../../components/cargador/useProgresoTareas";
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Boxes,
   FolderCog,
   History,
   ImageOff,
   Layers,
+  Package,
   PackageX,
   Pencil,
   Plus,
   PowerOff,
-  Search,
   Trash2,
   Undo2,
   X,
@@ -71,6 +77,13 @@ function coloresPorCategoria(categorias: { id: number }[]): Map<number, string> 
   return new Map(ordenadas.map((c, i) => [c.id, PALETA_CATEGORIA[i % PALETA_CATEGORIA.length]]));
 }
 
+/** Las consultas de la carga inicial del catálogo; el avance es cuántas terminaron. */
+const CARGA_CATALOGO: readonly TareaDeCarga<"categorias" | "unidades" | "productos">[] = [
+  { clave: "categorias", etapa: "Preparando catálogo" },
+  { clave: "unidades", etapa: "Consultando unidades de medida" },
+  { clave: "productos", etapa: "Cargando productos y presentaciones" },
+];
+
 export function ProductsPage() {
   const { usuario: actual } = useAuth();
   const [searchParams] = useSearchParams();
@@ -87,9 +100,12 @@ export function ProductsPage() {
   const [papelera, setPapelera] = useState(false);
   const [enPapelera, setEnPapelera] = useState(0);
   const [cargando, setCargando] = useState(true);
+  const cargaInicial = useProgresoTareas(CARGA_CATALOGO);
   const [pagina, setPagina] = useState(1);
   const [porPagina, setPorPagina] = useState(TAMANOS_PAGINA[0]);
   const [total, setTotal] = useState(0);
+  /** Activos sin filtros: se toma de la carga normal del catálogo, sin consulta extra. */
+  const [totalActivos, setTotalActivos] = useState<number | null>(null);
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando] = useState<Producto | null>(null);
@@ -123,7 +139,11 @@ export function ProductsPage() {
       .then(({ resultados, total }) => {
         setProductos(resultados);
         setTotal(total);
+        if (!papelera && !hayFiltrosActivos) setTotalActivos(total);
+        if (!papelera && !hayFiltrosActivos) setTotalActivos(total);
+        cargaInicial.completar("productos");
       })
+      .catch(() => cargaInicial.fallar("No se pudieron cargar los productos."))
       .finally(() => setCargando(false));
     contarPapelera();
   }
@@ -136,12 +156,34 @@ export function ProductsPage() {
   }
 
   function cargarCategorias() {
-    obtenerCategorias().then(setCategorias);
+    obtenerCategorias()
+      .then((c) => {
+        setCategorias(c);
+        cargaInicial.completar("categorias");
+      })
+      .catch(() => cargaInicial.fallar("No se pudieron cargar las categorías."));
+  }
+
+  function cargarUnidades() {
+    obtenerUnidades()
+      .then((u) => {
+        setUnidades(u);
+        cargaInicial.completar("unidades");
+      })
+      .catch(() => cargaInicial.fallar("No se pudieron cargar las unidades de medida."));
+  }
+
+  /** Reintento de la carga inicial: repite las mismas consultas. */
+  function reintentarCargaInicial() {
+    cargaInicial.reiniciar();
+    cargarCategorias();
+    cargarUnidades();
+    cargar();
   }
 
   useEffect(() => {
     cargarCategorias();
-    obtenerUnidades().then(setUnidades);
+    cargarUnidades();
   }, []);
 
   useEffect(() => {
@@ -264,75 +306,156 @@ export function ProductsPage() {
     return activas.reduce((min, x) => (Number(x.precio_unitario) < Number(min.precio_unitario) ? x : min));
   }
 
+  // Carga inicial: solo el cargador, con el avance real de sus tres consultas.
+  if (!cargaInicial.terminado) {
+    return (
+      <Cargador
+        variante="modulo"
+        icono={Boxes}
+        titulo="Preparando catálogo"
+        descripcion="Reunimos categorías, unidades de medida y productos con sus presentaciones."
+        porcentaje={cargaInicial.porcentaje}
+        etapa={cargaInicial.etapa}
+        detalle={cargaInicial.detalle}
+        estado={cargaInicial.error ? "error" : "cargando"}
+        error={cargaInicial.error}
+        onReintentar={reintentarCargaInicial}
+      />
+    );
+  }
+
   return (
     <>
-      <div className="topbar">
-        <h1>{papelera ? "Papelera" : "Catálogo"}</h1>
-        <div style={{ display: "flex", gap: ".6rem" }}>
-          {papelera ? (
-            <button className="btn secundario" onClick={() => setPapelera(false)}>
-              <ChevronLeft size={16} /> Volver al catálogo
-            </button>
-          ) : (
-            <>
-              <button className="btn secundario" onClick={() => setPapelera(true)}>
-                <Trash2 size={16} /> Papelera{enPapelera > 0 ? ` (${enPapelera})` : ""}
-              </button>
-              <button className="btn secundario" onClick={() => setModalCategorias(true)}>
-                <FolderCog size={16} /> Categorías
-              </button>
-              <button className="btn primario" onClick={abrirNuevo}>
-                <Plus size={16} /> Nuevo producto
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <div className="contenido contenido--catalogo">
+        {/* Hero: título, indicadores reales y herramientas de gestión del catálogo. */}
+        <HeroVista
+          incrustado
+          icono={papelera ? PackageX : Boxes}
+          seccion="Panel administrativo"
+          titulo={papelera ? "Papelera" : "Catálogo"}
+          descripcion={
+            papelera
+              ? "Productos desactivados: restáuralos al catálogo o elimínalos definitivamente."
+              : "Gestiona los productos, presentaciones y categorías de tu tienda."
+          }
+          // Datos que la vista ya carga: no se hace ninguna consulta extra.
+          indicadores={[
+            {
+              icono: Package,
+              valor: totalActivos === null ? "—" : (totalActivos + enPapelera).toLocaleString("es-CO"),
+              etiqueta: "Productos registrados",
+              ayuda: "Productos activos más los que están en la papelera",
+            },
+            { icono: FolderCog, valor: categorias.length.toLocaleString("es-CO"), etiqueta: "Categorías" },
+            {
+              icono: Trash2,
+              valor: enPapelera.toLocaleString("es-CO"),
+              etiqueta: "En papelera",
+              tono: enPapelera > 0 ? "rojo" : "neutro",
+            },
+          ]}
+        />
 
-      <div className="contenido">
         <div className="panel">
-          <div className="cabecera">
-            <h2>
-              {papelera ? "Productos inactivos" : "Productos"}{" "}
-              <span style={{ color: "var(--gris)", fontWeight: 500 }}>
-                ({total})
-              </span>
-            </h2>
-          </div>
-
-          <div className="filtros-bar">
-            <div className="buscador">
-              <Search size={16} />
-              <input
-                placeholder="Buscar por nombre o categoría…"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-              />
-            </div>
-
-            <select
-              className="select-filtro"
-              value={categoriaFiltro}
-              onChange={(e) =>
-                setCategoriaFiltro(
-                  e.target.value === "" ? "" : Number(e.target.value)
-                )
+          {/* Una sola línea: el buscador y, a la derecha, las acciones. */}
+          <BarraTabla
+            busqueda={{
+              valor: busqueda,
+              onCambiar: setBusqueda,
+              placeholder: "Buscar por nombre o categoría",
+              etiqueta: "Buscar por nombre o categoría",
+            }}
+            izquierda={
+              hayFiltrosActivos && (
+                <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
+                  <X size={14} /> Limpiar filtros
+                </button>
+              )
+            }
+          >
+            <MenuFiltros
+              columnas={[]}
+              defs={{}}
+              etiquetas={{}}
+              valores={{}}
+              onCambiar={() => undefined}
+              activos={categoriaFiltro !== "" ? 1 : 0}
+              onLimpiar={() => setCategoriaFiltro("")}
+              antes={
+                <div className="menu-filtros-grupo">
+                  <span className="menu-filtros-titulo">Categoría</span>
+                  <select
+                    className={`select-filtro ${categoriaFiltro !== "" ? "con-valor" : ""}`}
+                    aria-label="Filtrar por categoría"
+                    value={categoriaFiltro}
+                    onChange={(e) => setCategoriaFiltro(e.target.value === "" ? "" : Number(e.target.value))}
+                  >
+                    <option value="">Todas las categorías</option>
+                    {categorias.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre_categoria}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               }
-            >
-              <option value="">Todas las categorías</option>
-              {categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre_categoria}
-                </option>
-              ))}
-            </select>
-
-            {hayFiltrosActivos && (
-              <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
-                <X size={14} /> Limpiar filtros
-              </button>
+            />
+            {papelera ? (
+              <AccionRedonda icono={ChevronLeft} etiqueta="Volver" onClick={() => setPapelera(false)} />
+            ) : (
+              <>
+                <AccionRedonda
+                  icono={Trash2}
+                  etiqueta="Papelera"
+                  ariaLabel={enPapelera > 0 ? `Papelera (${enPapelera})` : "Papelera"}
+                  onClick={() => setPapelera(true)}
+                  contador={enPapelera}
+                  tonoContador="rojo"
+                />
+                <AccionRedonda icono={FolderCog} etiqueta="Categorías" onClick={() => setModalCategorias(true)} />
+              </>
             )}
-          </div>
+            <BotonExportarExcel
+              titulo={papelera ? "Productos inactivos" : "Catálogo de productos"}
+              archivo={papelera ? "productos_inactivos" : "catalogo"}
+              columnas={[
+                { clave: "codigo", etiqueta: "Código", valor: (p) => p.codigo_producto },
+                { clave: "nombre", etiqueta: "Producto", valor: (p) => p.nombre_producto },
+                { clave: "categoria", etiqueta: "Categoría", valor: (p) => p.categoria_nombre },
+                {
+                  clave: "presentaciones",
+                  etiqueta: "Presentaciones",
+                  tipo: "numero",
+                  valor: (p) => p.num_presentaciones ?? p.presentaciones.length,
+                },
+                {
+                  clave: "precio",
+                  etiqueta: "Precio desde",
+                  tipo: "moneda",
+                  valor: (p) => (p.precio_desde ? Number(p.precio_desde) : null),
+                },
+                { clave: "estado", etiqueta: "Estado", valor: (p) => (p.estado_producto ? "Activo" : "Inactivo") },
+              ]}
+              // El catálogo llega por páginas: el Excel trae TODAS las del filtro actual, no solo la visible.
+              filas={async () => {
+                const todos: Producto[] = [];
+                for (let page = 1; ; page++) {
+                  const { resultados, total: totalFiltro } = await obtenerPaginaProductos({
+                    search: busqueda || undefined,
+                    categoria: categoriaFiltro === "" ? undefined : categoriaFiltro,
+                    estado: papelera ? "inactivos" : "activos",
+                    page,
+                    page_size: 200,
+                  });
+                  todos.push(...resultados);
+                  if (resultados.length === 0 || todos.length >= totalFiltro) return todos;
+                }
+              }}
+              notas={hayFiltrosActivos ? "Lista filtrada, tal como se ve en el panel." : ""}
+              disabled={cargando || total === 0}
+            />
+            {!papelera && <AccionRedonda icono={Plus} etiqueta="Registrar producto" onClick={abrirNuevo} primaria />}
+          </BarraTabla>
 
           {cargando ? (
             <div className="catalogo-grid">
@@ -357,7 +480,7 @@ export function ProductsPage() {
               </div>
             </div>
           ) : (
-            <div className="catalogo-grid">
+            <div className="catalogo-grid carga-revela">
               {productos.map((p, i) => {
                 const activas = p.presentaciones.filter((x) => x.estado_presentacion);
                 const inactivas = p.num_presentaciones_inactivas ?? 0;
@@ -373,36 +496,41 @@ export function ProductsPage() {
                   >
                     <div className="producto-img">
                       {p.imagen_url ? (
-                        <img src={p.imagen_url} alt={p.nombre_producto} />
+                        <img src={p.imagen_url} alt={p.nombre_producto} loading="lazy" decoding="async" />
                       ) : (
                         <ImageOff size={26} />
                       )}
-                      <span
-                        className="categoria-pill"
-                        style={{ background: coloresCategoria.get(p.categoria) ?? PALETA_CATEGORIA[0] }}
-                      >
+                      {/* Categoría y estado, pequeños y en las esquinas de abajo: no tapan la foto. */}
+                      <span className="categoria-pill" title={`Categoría: ${p.categoria_nombre}`}>
+                        <i style={{ background: coloresCategoria.get(p.categoria) ?? PALETA_CATEGORIA[0] }} aria-hidden />
                         {p.categoria_nombre}
                       </span>
                       <span
-                        className={`estado-dot ${
-                          p.estado_producto ? "" : "inactivo"
-                        }`}
+                        className={`estado-dot ${p.estado_producto ? "" : "inactivo"}`}
+                        title={p.estado_producto ? "Activo: visible en la tienda" : "Inactivo: oculto en la tienda"}
+                        aria-hidden
                       />
                     </div>
 
                     <div className="producto-body">
-                      <span className="codigo">
-                        {p.codigo_producto}
+                      <div className="producto-id">
+                        <span className="codigo" title="Código del producto">
+                          {p.codigo_producto}
+                        </span>
                         <ChipSeo producto={p} />
+                      </div>
+                      <span className="nombre" title={p.nombre_producto}>
+                        {p.nombre_producto}
                       </span>
-                      <span className="nombre">{p.nombre_producto}</span>
 
                       {barata ? (
                         <div className="precio-desde">
-                          <span className="precio-label">{activas.length > 1 ? "Desde" : "Precio"}</span>
-                          <span className="precio-valor">{formatoPrecio(barata.precio_unitario)}</span>
-                          <span className="precio-unidad">
-                            / {barata.unidad_venta_abreviatura || barata.unidad_venta_nombre}
+                          <span className="precio-label">{activas.length > 1 ? "Precio desde" : "Precio"}</span>
+                          <span className="precio-linea">
+                            <span className="precio-valor">{formatoPrecio(barata.precio_unitario)}</span>
+                            <span className="precio-unidad">
+                              / {barata.unidad_venta_abreviatura || barata.unidad_venta_nombre}
+                            </span>
                           </span>
                         </div>
                       ) : (
@@ -412,10 +540,15 @@ export function ProductsPage() {
                       <div className="producto-presentaciones">
                         <div className="pres-header">
                           <Layers size={12} aria-hidden />
-                          {activas.length} {activas.length === 1 ? "presentación" : "presentaciones"}
+                          <span>
+                            {activas.length} {activas.length === 1 ? "presentación activa" : "presentaciones activas"}
+                          </span>
                           {inactivas > 0 && (
-                            <span className="pres-inactivas">
-                              · {inactivas} {inactivas === 1 ? "inactiva" : "inactivas"}
+                            <span
+                              className="pres-inactivas"
+                              title={`${inactivas} ${inactivas === 1 ? "presentación inactiva" : "presentaciones inactivas"}: no se venden en la tienda`}
+                            >
+                              {inactivas} {inactivas === 1 ? "inactiva" : "inactivas"}
                             </span>
                           )}
                         </div>
@@ -423,13 +556,13 @@ export function ProductsPage() {
                           <ul className={expandida ? "pres-lista expandida" : "pres-lista"} id={"pres-" + p.id}>
                             {(expandida ? activas : activas.slice(0, 2)).map((pr) => (
                               <li className="pres-chip" key={pr.id}>
-                                <span className="pres-nombre">
+                                <span className="pres-nombre" title={pr.nombre_presentacion}>
                                   {pr.nombre_presentacion}
-                                  <small>
-                                    {pr.unidad_venta_nombre} · {describirRegla(pr.cantidad_minima, pr.incremento_cantidad)}
-                                  </small>
                                 </span>
                                 <span className="pres-precio">{formatoPrecio(pr.precio_unitario)}</span>
+                                <small className="pres-detalle">
+                                  {pr.unidad_venta_nombre} · {describirRegla(pr.cantidad_minima, pr.incremento_cantidad)}
+                                </small>
                               </li>
                             ))}
                           </ul>
@@ -451,12 +584,14 @@ export function ProductsPage() {
 
                     <div className="producto-footer">
                       <span
-                        className={`badge ${p.estado_producto ? "activo" : "inactivo"}`}
+                        className={`producto-estado ${p.estado_producto ? "activo" : "inactivo"}`}
+                        title={p.estado_producto ? "Visible en la tienda" : "Oculto en la tienda"}
                       >
+                        <i aria-hidden />
                         {p.estado_producto ? "Activo" : "Inactivo"}
                       </span>
                       <div className="acciones">
-                        <Tooltip label="Historial de precios">
+                        <Tooltip label="Ver historial de precios">
                           <button
                             type="button"
                             className="btn-icon info"
@@ -482,14 +617,14 @@ export function ProductsPage() {
                           actual,
                           p.estado_producto ? "catalog.delete_producto" : "catalog.change_producto"
                         ) && (
-                          <Tooltip label={p.estado_producto ? "Desactivar" : "Restaurar al catálogo"}>
+                          <Tooltip label={p.estado_producto ? "Desactivar: ocultar de la tienda" : "Restaurar al catálogo"}>
                             <button
                               type="button"
                               className={`btn-icon ${
                                 p.estado_producto ? "peligro" : "exito"
                               }`}
                               onClick={() => alternarEstado(p)}
-                              aria-label={p.estado_producto ? "Desactivar" : "Restaurar al catálogo"}
+                              aria-label={p.estado_producto ? "Desactivar producto" : "Restaurar al catálogo"}
                             >
                               {p.estado_producto ? (
                                 <PowerOff size={16} />
@@ -618,8 +753,10 @@ function ChipSeo({ producto }: { producto: Producto }) {
   return (
     <span
       className={`seo-chip seo-chip--${nivel}`}
-      title={pendientes.length ? `Falta: ${pendientes.join("; ")}` : "Ficha lista para Google"}
+      title={pendientes.length ? `${texto}. Falta: ${pendientes.join("; ")}` : "SEO completo: ficha lista para Google"}
+      aria-label={texto}
     >
+      <i aria-hidden />
       {texto}
     </span>
   );

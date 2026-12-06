@@ -8,6 +8,7 @@ import {
 } from "../api/notifications";
 import type { Notificacion } from "../types";
 import { formatoFecha } from "../utils";
+import HeroVista from "../components/HeroVista";
 
 const ICONOS: Record<Notificacion["tipo"], typeof Bell> = {
   PEDIDO_NUEVO: PackageCheck,
@@ -46,12 +47,17 @@ export function NotificationsPage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>Centro de notificaciones</h1>
-        <button className="btn secundario" onClick={marcarTodas} disabled={noLeidas === 0}>
-          <CheckCheck size={16} /> Marcar todas como leídas
-        </button>
-      </div>
+      <HeroVista
+        icono={Bell}
+        seccion="Tu cuenta"
+        titulo="Centro de notificaciones"
+        descripcion="Avisos de pedidos, productos y actividad de tu negocio."
+        acciones={
+          <button className="btn secundario" onClick={marcarTodas} disabled={noLeidas === 0}>
+            <CheckCheck size={16} /> Marcar todas como leídas
+          </button>
+        }
+      />
 
       <div className="contenido">
         <div className="panel">

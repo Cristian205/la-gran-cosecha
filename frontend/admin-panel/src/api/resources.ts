@@ -564,7 +564,11 @@ export async function obtenerClientes(search?: string): Promise<Cliente[]> {
  * selector, pero los indicadores y filtros de la vista de Clientes necesitan
  * la base completa para no mentir cuando el negocio crece.
  */
-export async function obtenerTodosLosClientes(search?: string): Promise<Cliente[]> {
+export async function obtenerTodosLosClientes(
+  search?: string,
+  /** Avisa tras cada página recibida: cuántos van y cuántos hay en total (`count` del servidor). */
+  onProgreso?: (recibidos: number, total: number) => void
+): Promise<Cliente[]> {
   const todos: Cliente[] = [];
   for (let page = 1; ; page++) {
     const { data } = await api.get<Paginated<Cliente> | Cliente[]>("/clients/", {
@@ -572,6 +576,7 @@ export async function obtenerTodosLosClientes(search?: string): Promise<Cliente[
     });
     if (Array.isArray(data)) return data;
     todos.push(...data.results);
+    onProgreso?.(todos.length, Math.max(data.count, todos.length));
     if (!data.next) return todos;
   }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bike, Plus, Settings2 } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import {
   asignarEnvio,
   cambiarEstado,
@@ -21,6 +21,7 @@ import { Modal } from "../../components/Modal";
 import { extraerMensajeError, tienePermiso } from "../../utils";
 import { useAuth } from "../../auth/AuthContext";
 import { alertaError, alertaExito } from "../../utils/alertas";
+import HeroVista from "../../components/HeroVista";
 
 /**
  * El tablero de despacho.
@@ -113,23 +114,24 @@ export function DeliveryPage() {
 
   return (
     <div className="pagina">
-      <div className="cabecera-pagina">
-        <h2>
-          <Bike size={18} /> Domicilios
-        </h2>
-        <div className="acciones">
-          {puedeDespachar && (
-            <button className="btn" onClick={() => setNuevo(true)}>
-              <Plus size={15} /> Nuevo domicilio
-            </button>
-          )}
-          {puedeAdministrar && (
-            <button className="btn secundario" onClick={() => setAjustes(true)}>
-              <Settings2 size={15} /> Ajustes
-            </button>
-          )}
-        </div>
-      </div>
+      <HeroVista
+        titulo="Domicilios"
+        descripcion="Asigna, despacha y sigue cada domicilio hasta la entrega."
+        acciones={
+          <>
+            {puedeDespachar && (
+              <button className="btn" onClick={() => setNuevo(true)}>
+                <Plus size={15} /> Nuevo domicilio
+              </button>
+            )}
+            {puedeAdministrar && (
+              <button className="btn secundario" onClick={() => setAjustes(true)}>
+                <Settings2 size={15} /> Ajustes
+              </button>
+            )}
+          </>
+        }
+      />
 
       {cargando ? (
         <div className="panel">

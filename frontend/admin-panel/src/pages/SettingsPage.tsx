@@ -1,4 +1,4 @@
-import { Building2, KeyRound } from "lucide-react";
+import { Building2, KeyRound, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cambiarPassword } from "../api/auth";
@@ -7,6 +7,7 @@ import { NotificationPreferences } from "./NotificationPreferences";
 import { SidebarLayoutSettings } from "./SidebarLayoutSettings";
 import { rutaDe } from "./configuracion/rutas";
 import { extraerMensajeError } from "../utils";
+import HeroVista from "../components/HeroVista";
 
 export function SettingsPage() {
   const { marca } = useAuth();
@@ -55,9 +56,12 @@ export function SettingsPage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>Preferencias</h1>
-      </div>
+      <HeroVista
+        icono={SlidersHorizontal}
+        seccion="Tu cuenta"
+        titulo="Preferencias"
+        descripcion="Personaliza el menú lateral y la apariencia del panel."
+      />
 
       <div className="contenido">
         <div className="config-grid">

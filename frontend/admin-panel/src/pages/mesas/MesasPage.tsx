@@ -21,6 +21,7 @@ import { extraerMensajeError, formatoPrecio, tienePermiso } from "../../utils";
 import { alertaError, confirmarAccion } from "../../utils/alertas";
 import { fechaISO } from "../../utils/fechas";
 import "./mesas.css";
+import HeroVista from "../../components/HeroVista";
 
 /** Sin conexión en vivo, el estado de las mesas se refresca solo con esta frecuencia. */
 const REFRESCO_MS = 20000;
@@ -496,28 +497,25 @@ export function MesasPage() {
 
   return (
     <div className="pagina pagina-mesas">
-      <div className="cabecera-pagina">
-        <h2>
-          <LayoutGrid size={18} /> Mesas y QR
-        </h2>
-        <div className="acciones">
-          {mesas.length > 0 && (
-            <span className="mesas-resumen">
-              {ocupadas} de {mesas.length} ocupadas
-            </span>
-          )}
-          {imprimibles.length > 0 && (
-            <button className="btn secundario" onClick={() => setImprimiendo(imprimibles)}>
-              <Printer size={15} /> Imprimir QR
-            </button>
-          )}
-          {puedeGestionar && (
-            <button className="btn" onClick={() => setEditando("nueva")}>
-              <Plus size={15} /> Nueva mesa
-            </button>
-          )}
-        </div>
-      </div>
+      <HeroVista
+        titulo="Mesas y QR"
+        descripcion="Tus mesas, su estado y el código QR con el que los clientes piden desde la mesa."
+        indicadores={mesas.length > 0 ? [{ icono: LayoutGrid, valor: mesas.length, etiqueta: "Mesas" }, { icono: Users, valor: ocupadas, etiqueta: "Ocupadas", tono: ocupadas > 0 ? "verde" : "neutro" }] : undefined}
+        acciones={
+          <>
+            {imprimibles.length > 0 && (
+              <button className="btn secundario" onClick={() => setImprimiendo(imprimibles)}>
+                <Printer size={15} /> Imprimir QR
+              </button>
+            )}
+            {puedeGestionar && (
+              <button className="btn" onClick={() => setEditando("nueva")}>
+                <Plus size={15} /> Nueva mesa
+              </button>
+            )}
+          </>
+        }
+      />
 
       {error && <div className="error-box" role="alert">{error}</div>}
       {sinDominio && (

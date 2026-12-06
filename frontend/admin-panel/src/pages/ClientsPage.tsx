@@ -2,14 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Paginacion, usePaginacion } from "../components/gestion/Paginacion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Loader2,
   MessageCircle,
   Eye,
   Pencil,
   Phone,
   Plus,
   RefreshCw,
-  Search,
   SearchX,
   ShoppingBag,
   Trash2,
@@ -24,7 +22,6 @@ import { eliminarCliente, obtenerTodosLosClientes } from "../api/resources";
 import type { Cliente } from "../types";
 import { extraerMensajeError, formatoFecha, normalizarTexto, tienePermiso } from "../utils";
 import { alertaError, confirmarEliminar } from "../utils/alertas";
-import { Tooltip } from "../components/Tooltip";
 import { ColumnPickerButton } from "../components/ColumnPickerButton";
 import { ThOrdenable } from "../components/ThOrdenable";
 import { useColumnas } from "../hooks/useColumnas";
@@ -32,10 +29,13 @@ import { useOrdenTabla, type ExtractoresOrden } from "../hooks/useOrdenTabla";
 import { useAuth } from "../auth/AuthContext";
 import { AccionesFila, EstadoVacio, Pastilla, TarjetaKpi, type AccionFila } from "../components/gestion/Gestion";
 import { fechaISO } from "../utils/fechas";
-import { BotonFiltros, FilaFiltros, useFiltrosColumna, type DefsFiltros } from "../components/gestion/FiltrosColumna";
+import { MenuFiltros, useFiltrosColumna, type DefsFiltros } from "../components/gestion/FiltrosColumna";
+import { AccionRedonda, BarraTabla, BotonExportarExcel, type ColumnaExportable } from "../components/gestion/BarraTabla";
 import { ClientFormModal } from "./clients/ClientFormModal";
 import { ClientViewModal } from "./clients/ClientViewModal";
 import "./clients/clientes.css";
+import HeroVista from "../components/HeroVista";
+import { Cargador } from "../components/cargador/Cargador";
 
 type Segmento = "todos" | "con" | "sin" | "nuevos";
 type FiltroWhatsapp = "" | "acepta" | "no" | "sin_respuesta";
@@ -185,6 +185,17 @@ const EXTRACTORES_CLIENTES: ExtractoresOrden<Cliente> = {
   registro: (c) => c.fecha_registro_cliente,
 };
 
+/** Valor de cada columna en el Excel: el dato en sí, sin el formato visual de la celda. */
+const EXPORTAR_CLIENTES: Record<string, Omit<ColumnaExportable<Cliente>, "clave" | "etiqueta">> = {
+  nombre: { valor: (c) => c.nombre_cliente },
+  cedula: { valor: (c) => c.documento_cliente },
+  telefono: { valor: (c) => c.telefono_cliente },
+  direccion: { valor: (c) => c.direccion_cliente },
+  whatsapp: { valor: (c) => OPCIONES_WHATSAPP.find((o) => o.valor === decisionWhatsapp(c))?.etiqueta },
+  pedidos: { tipo: "numero", valor: (c) => c.total_pedidos },
+  registro: { valor: (c) => (c.fecha_registro_cliente ? fechaISO(c.fecha_registro_cliente) : "") },
+};
+
 export function ClientsPage() {
   const { usuario: actual } = useAuth();
   const navigate = useNavigate();
@@ -194,6 +205,8 @@ export function ClientsPage() {
   const [todos, setTodos] = useState<Cliente[] | null>(null);
   const [errorTodos, setErrorTodos] = useState<string | null>(null);
   const [cargandoTodos, setCargandoTodos] = useState(true);
+  /** Avance real de la carga inicial: clientes recibidos frente al `count` del servidor. */
+  const [progresoTodos, setProgresoTodos] = useState<{ recibidos: number; total: number } | null>(null);
 
   // La búsqueda la sigue haciendo el servidor (nombre, teléfono o cédula).
   const [busqueda, setBusqueda] = useState(() => searchParams.get("q") ?? "");
@@ -229,7 +242,8 @@ export function ClientsPage() {
 
   function cargarTodos() {
     setCargandoTodos(true);
-    obtenerTodosLosClientes()
+    setProgresoTodos(null);
+    obtenerTodosLosClientes(undefined, (recibidos, total) => setProgresoTodos({ recibidos, total }))
       .then((lista) => {
         setTodos(lista);
         setErrorTodos(null);
@@ -317,7 +331,6 @@ export function ClientsPage() {
     setKpiPulsado(clave);
     setSegmento(clave === "nuevos" ? "nuevos" : clave === "con" ? "con" : clave === "sin" ? "sin" : "todos");
     setWhatsapp(clave === "whatsapp" ? "acepta" : "");
-    if (clave === "whatsapp") filtros.abrir();
   }
 
   // ---------- Lista ----------
@@ -326,6 +339,8 @@ export function ClientsPage() {
   const cargando = busqueda.trim() ? buscando && resultados === null : cargandoTodos && todos === null;
   const actualizando = buscando || cargandoTodos;
   const error = busqueda.trim() ? errorBusqueda : errorTodos;
+  // La primera carga de la base (no una búsqueda) usa el cargador común con su avance real.
+  const cargaInicial = cargando && !busqueda.trim();
 
   const lista = useMemo(() => {
     let l = base ?? [];
@@ -488,163 +503,183 @@ export function ClientsPage() {
 
   const variacion = kpis ? kpis.nuevosEsteMes - kpis.nuevosMesAnterior : 0;
 
+  // Carga inicial: solo el cargador, centrado. Nada de la página a medio
+  // montar (indicadores vacíos, tabla sin filas) hasta tener la base.
+  if (cargaInicial) {
+    return (
+      <Cargador
+        variante="modulo"
+        icono={Users}
+        titulo="Preparando información de clientes"
+        descripcion="Reunimos la base completa para que los indicadores y filtros cuenten a todos."
+        porcentaje={
+          progresoTodos && progresoTodos.total > 0 ? (progresoTodos.recibidos / progresoTodos.total) * 100 : null
+        }
+        etapa={progresoTodos ? "Cargando clientes" : "Consultando clientes"}
+        detalle={
+          progresoTodos
+            ? `${progresoTodos.recibidos.toLocaleString("es-CO")} de ${progresoTodos.total.toLocaleString("es-CO")} clientes`
+            : null
+        }
+      />
+    );
+  }
+
   return (
     <>
-      <div className="topbar gestion-topbar">
-        <div className="gestion-titulo">
-          <h1>Clientes</h1>
-          <p>Consulta y gestiona tus clientes, sus datos de contacto y sus pedidos</p>
-        </div>
-        <div className="gestion-topbar-acciones">
-          <Tooltip label="Actualizar" posicion="abajo">
-            <button
-              type="button"
-              className="btn-icon gestion-actualizar-icono"
-              onClick={recargar}
-              disabled={actualizando}
-              aria-label="Actualizar clientes"
-            >
-              <RefreshCw size={16} className={actualizando ? "girando" : ""} />
-            </button>
-          </Tooltip>
-          <button type="button" className="btn primario" onClick={abrirNuevo}>
-            <Plus size={16} /> Nuevo cliente
-          </button>
-        </div>
-      </div>
+      <HeroVista
+        titulo="Clientes"
+        kpis={
+          <div className="kpis-gestion">
+            <TarjetaKpi
+              tono="neutro"
+              icono={<Users size={18} />}
+              etiqueta="Total clientes"
+              valor={kpis ? kpis.total.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "total"}
+              descripcion="Ver todos los clientes"
+              onClick={() => aplicarKpi("total")}
+            />
+            <TarjetaKpi
+              tono="azul"
+              icono={<UserPlus size={18} />}
+              etiqueta="Nuevos este mes"
+              valor={kpis ? kpis.nuevosEsteMes.toLocaleString("es-CO") : null}
+              pie={
+                kpis && (
+                  <>
+                    <span className={variacion > 0 ? "sube" : variacion < 0 ? "baja" : ""}>
+                      {variacion > 0 ? "+" : ""}
+                      {variacion}
+                    </span>{" "}
+                    vs. {kpis.nuevosMesAnterior} el mes pasado
+                  </>
+                )
+              }
+              activa={kpiActivo === "nuevos"}
+              descripcion="Ver los clientes registrados este mes"
+              onClick={() => aplicarKpi("nuevos")}
+            />
+            <TarjetaKpi
+              tono="verde"
+              icono={<UserCheck size={18} />}
+              etiqueta="Con pedidos"
+              valor={kpis ? kpis.conPedidos.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "con"}
+              descripcion="Ver los clientes que ya han pedido"
+              onClick={() => aplicarKpi("con")}
+            />
+            <TarjetaKpi
+              tono="ambar"
+              icono={<UserX size={18} />}
+              etiqueta="Sin pedidos aún"
+              valor={kpis ? kpis.sinPedidos.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "sin"}
+              descripcion="Ver los clientes que todavía no han pedido"
+              onClick={() => aplicarKpi("sin")}
+            />
+            <TarjetaKpi
+              tono="violeta"
+              icono={<MessageCircle size={18} />}
+              etiqueta="Aceptan WhatsApp"
+              valor={kpis ? kpis.aceptanWhatsapp.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "whatsapp"}
+              descripcion="Ver los clientes que aceptan avisos por WhatsApp"
+              onClick={() => aplicarKpi("whatsapp")}
+            />
+          </div>
+        }
+        descripcion="Consulta y gestiona tus clientes, sus datos de contacto y sus pedidos"
+      />
 
       <div className="contenido gestion-vista">
-        <div className="kpis-gestion">
-          <TarjetaKpi
-            tono="neutro"
-            icono={<Users size={18} />}
-            etiqueta="Total clientes"
-            valor={kpis ? kpis.total.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "total"}
-            descripcion="Ver todos los clientes"
-            onClick={() => aplicarKpi("total")}
-          />
-          <TarjetaKpi
-            tono="azul"
-            icono={<UserPlus size={18} />}
-            etiqueta="Nuevos este mes"
-            valor={kpis ? kpis.nuevosEsteMes.toLocaleString("es-CO") : null}
-            pie={
-              kpis && (
-                <>
-                  <span className={variacion > 0 ? "sube" : variacion < 0 ? "baja" : ""}>
-                    {variacion > 0 ? "+" : ""}
-                    {variacion}
-                  </span>{" "}
-                  vs. {kpis.nuevosMesAnterior} el mes pasado
-                </>
-              )
-            }
-            activa={kpiActivo === "nuevos"}
-            descripcion="Ver los clientes registrados este mes"
-            onClick={() => aplicarKpi("nuevos")}
-          />
-          <TarjetaKpi
-            tono="verde"
-            icono={<UserCheck size={18} />}
-            etiqueta="Con pedidos"
-            valor={kpis ? kpis.conPedidos.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "con"}
-            descripcion="Ver los clientes que ya han pedido"
-            onClick={() => aplicarKpi("con")}
-          />
-          <TarjetaKpi
-            tono="ambar"
-            icono={<UserX size={18} />}
-            etiqueta="Sin pedidos aún"
-            valor={kpis ? kpis.sinPedidos.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "sin"}
-            descripcion="Ver los clientes que todavía no han pedido"
-            onClick={() => aplicarKpi("sin")}
-          />
-          <TarjetaKpi
-            tono="violeta"
-            icono={<MessageCircle size={18} />}
-            etiqueta="Aceptan WhatsApp"
-            valor={kpis ? kpis.aceptanWhatsapp.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "whatsapp"}
-            descripcion="Ver los clientes que aceptan avisos por WhatsApp"
-            onClick={() => aplicarKpi("whatsapp")}
-          />
-        </div>
 
         <section className="panel gestion-modulo" aria-label="Lista de clientes">
-          <div className="gestion-modulo-cab">
-            <div className="gestion-tabs" role="tablist" aria-label="Segmento">
-              {OPCIONES_SEGMENTO.map((o) => (
-                <button
-                  key={o.valor}
-                  type="button"
-                  role="tab"
-                  aria-selected={segmento === o.valor}
-                  className={segmento === o.valor ? "activo" : ""}
-                  onClick={() => {
-                    setSegmento(o.valor);
-                    setKpiPulsado(null);
-                  }}
-                >
-                  {o.etiqueta}
+          {/* Una sola línea: el buscador y, a la derecha, las acciones. */}
+          <BarraTabla
+            busqueda={{
+              valor: busqueda,
+              onCambiar: (v) => {
+                setBusqueda(v);
+                setKpiPulsado(null);
+              },
+              placeholder: "Buscar por nombre, teléfono o cédula…",
+              etiqueta: "Buscar clientes",
+              buscando,
+            }}
+            izquierda={
+              hayFiltros && (
+                <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
+                  <X size={14} /> Limpiar filtros
                 </button>
-              ))}
-            </div>
-            <p className="gestion-meta" aria-live="polite">
-              {cargando ? (
-                "Cargando…"
-              ) : error ? null : (
-                <>
-                  <strong>{lista.length.toLocaleString("es-CO")}</strong> cliente{lista.length === 1 ? "" : "s"}
-                  {hayFiltros && kpis ? ` de ${kpis.total.toLocaleString("es-CO")}` : ""}
-                </>
-              )}
-            </p>
-          </div>
-
-          <div className="gestion-toolbar">
-            <div className="buscador gestion-buscador">
-              <Search size={16} />
-              <input
-                type="search"
-                placeholder="Buscar por nombre, teléfono o cédula…"
-                value={busqueda}
-                onChange={(e) => {
-                  setBusqueda(e.target.value);
-                  setKpiPulsado(null);
-                }}
-                aria-label="Buscar clientes"
-              />
-              {buscando ? (
-                <Loader2 size={15} className="gestion-buscador-fin girando" aria-hidden="true" />
-              ) : (
-                busqueda && (
-                  <button
-                    type="button"
-                    className="gestion-buscador-fin gestion-buscador-limpiar"
-                    onClick={() => setBusqueda("")}
-                    aria-label="Borrar búsqueda"
-                  >
-                    <X size={14} />
-                  </button>
-                )
-              )}
-            </div>
-            {hayFiltros && (
-              <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
-                <X size={14} /> Limpiar filtros
-              </button>
-            )}
-            <BotonFiltros abiertos={filtros.abiertos} activos={filtros.activos} onAlternar={filtros.alternar} />
+              )
+            }
+          >
+            <MenuFiltros
+              columnas={columnasVisibles}
+              defs={FILTROS_CLIENTES}
+              etiquetas={ETIQUETAS_CLIENTES}
+              valores={filtros.valores}
+              onCambiar={(clave, valor) => {
+                filtros.cambiar(clave, valor);
+                setKpiPulsado(null);
+              }}
+              activos={filtros.activos + (segmento !== "todos" ? 1 : 0)}
+              onLimpiar={() => {
+                setSegmento("todos");
+                filtros.limpiar();
+                setKpiPulsado(null);
+              }}
+              antes={
+                <div className="menu-filtros-grupo">
+                  <span className="menu-filtros-titulo" id="clientes-segmento">Segmento</span>
+                  <div className="menu-filtros-opciones" role="radiogroup" aria-labelledby="clientes-segmento">
+                    {OPCIONES_SEGMENTO.map((o) => (
+                      <button
+                        key={o.valor}
+                        type="button"
+                        role="radio"
+                        aria-checked={segmento === o.valor}
+                        className={segmento === o.valor ? "activo" : ""}
+                        onClick={() => {
+                          setSegmento(o.valor);
+                          setKpiPulsado(null);
+                        }}
+                      >
+                        {o.etiqueta}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              }
+            />
             <ColumnPickerButton
               estado={columnasEstado}
               etiquetas={ETIQUETAS_CLIENTES}
               onAlternar={alternarColumna}
               onRestablecer={restablecerColumnas}
+              redondo
             />
-          </div>
+            <BotonExportarExcel
+              titulo="Clientes"
+              archivo="clientes"
+              columnas={columnasVisibles
+                .filter((c) => EXPORTAR_CLIENTES[c])
+                .map((c) => ({ clave: c, etiqueta: ETIQUETAS_CLIENTES[c], ...EXPORTAR_CLIENTES[c] }))}
+              filas={lista}
+              notas={hayFiltros ? "Lista filtrada, tal como se ve en el panel." : ""}
+              disabled={cargando}
+            />
+            <AccionRedonda
+              icono={RefreshCw}
+              etiqueta="Actualizar"
+              ariaLabel="Actualizar clientes"
+              onClick={recargar}
+              disabled={actualizando}
+              girando={actualizando}
+            />
+            <AccionRedonda icono={Plus} etiqueta="Nuevo cliente" onClick={abrirNuevo} primaria />
+          </BarraTabla>
 
           <div
             className={`tabla-scroll gestion-tabla-scroll ${actualizando && !cargando ? "actualizando" : ""}`}
@@ -669,18 +704,6 @@ export function ClientsPage() {
                     <span className="sr-only">Acciones</span>
                   </th>
                 </tr>
-                {filtros.abiertos && (
-                  <FilaFiltros
-                    columnas={columnasVisibles}
-                    defs={FILTROS_CLIENTES}
-                    etiquetas={ETIQUETAS_CLIENTES}
-                    valores={filtros.valores}
-                    onCambiar={(clave, valor) => {
-                      filtros.cambiar(clave, valor);
-                      setKpiPulsado(null);
-                    }}
-                  />
-                )}
               </thead>
               <tbody>
                 {cargando ? (

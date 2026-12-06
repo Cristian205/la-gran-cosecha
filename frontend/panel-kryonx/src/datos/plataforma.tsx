@@ -24,6 +24,7 @@ import type {
   DominioDetalle,
   EstadoNegocio,
   MiembroEquipo,
+  AccesoConcedido,
   Negocio,
   Permiso,
   Plan,
@@ -73,6 +74,11 @@ interface Plataforma extends Datos {
   ) => Promise<Suscripcion>;
   /** Por empresa y bajo demanda: no son catálogos que casi toda pantalla use. */
   equipoDe: (negocioId: number) => Promise<MiembroEquipo[]>;
+  /** Abre la puerta de un negocio: su dueño o un administrador. */
+  darAcceso: (
+    negocioId: number,
+    datos: { email: string; nombre?: string; rol: "OWNER" | "ADMIN" }
+  ) => Promise<AccesoConcedido>;
   dominiosDe: (negocioId: number) => Promise<DominioDetalle[]>;
   /** Conectar, editar y quitar dominios. Cada una devuelve la lista ya actualizada. */
   agregarDominio: (
@@ -346,6 +352,17 @@ export function ProveedorPlataforma({ children }: { children: ReactNode }) {
       },
 
       equipoDe: (negocioId) => api.get<MiembroEquipo[]>(`/platform/tenants/${negocioId}/equipo/`),
+      async darAcceso(negocioId, datos) {
+        const r = await api.post<AccesoConcedido>(`/platform/tenants/${negocioId}/equipo/`, datos);
+        // El contador de la tabla de empresas sale de la lista simple: se suma aquí.
+        setDatos((previos) => ({
+          ...previos,
+          negocios: previos.negocios.map((n) =>
+            n.id === negocioId ? { ...n, usuarios: n.usuarios + 1 } : n
+          ),
+        }));
+        return r;
+      },
       dominiosDe: (negocioId) =>
         api.get<DominioDetalle[]>(`/platform/tenants/${negocioId}/dominios/`),
 

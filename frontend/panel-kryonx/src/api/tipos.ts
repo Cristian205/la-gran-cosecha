@@ -179,6 +179,14 @@ export interface MiembroEquipo {
   activo: boolean;
 }
 
+/** Lo que responde dar acceso a alguien a un negocio. */
+export interface AccesoConcedido {
+  miembro: MiembroEquipo;
+  /** True si se creó la cuenta; entonces viene la clave temporal, una sola vez. */
+  cuenta_nueva: boolean;
+  password_temporal?: string;
+}
+
 /** El detalle de un dominio, aparte de la lista simple que trae `Negocio`. */
 export interface DominioDetalle {
   hostname: string;

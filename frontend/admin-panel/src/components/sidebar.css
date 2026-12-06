@@ -66,7 +66,7 @@
   --sb-tip-borde: rgba(255, 255, 255, 0.08);
 }
 .sb {
-  --sb-ancho: 256px;
+  --sb-ancho: 245px;
   --sb-ancho-compacto: 72px;
   --sb-ease: cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;

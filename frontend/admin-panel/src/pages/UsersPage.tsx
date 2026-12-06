@@ -9,7 +9,6 @@ import {
   Power,
   PowerOff,
   RefreshCw,
-  Search,
   SearchX,
   ShieldCheck,
   Trash2,
@@ -24,16 +23,17 @@ import { useAuth } from "../auth/AuthContext";
 import type { Usuario } from "../types";
 import { extraerMensajeError, formatoFecha, normalizarTexto, tienePermiso } from "../utils";
 import { alertaAdvertencia, alertaError, alertaExito, confirmarAccion, confirmarEliminar } from "../utils/alertas";
-import { Tooltip } from "../components/Tooltip";
 import { ColumnPickerButton } from "../components/ColumnPickerButton";
 import { ThOrdenable } from "../components/ThOrdenable";
 import { useColumnas } from "../hooks/useColumnas";
 import { useOrdenTabla, type ExtractoresOrden } from "../hooks/useOrdenTabla";
 import { AccionesFila, EstadoVacio, Pastilla, TarjetaKpi, type AccionFila, type Tono } from "../components/gestion/Gestion";
 import { fechaISO } from "../utils/fechas";
-import { BotonFiltros, FilaFiltros, useFiltrosColumna, type DefsFiltros } from "../components/gestion/FiltrosColumna";
+import { MenuFiltros, useFiltrosColumna, type DefsFiltros } from "../components/gestion/FiltrosColumna";
+import { AccionRedonda, BarraTabla, BotonExportarExcel, type ColumnaExportable } from "../components/gestion/BarraTabla";
 import { UserEditorModal } from "./users/UserEditorModal";
 import "./users/usuarios.css";
+import HeroVista from "../components/HeroVista";
 
 type Segmento = "todos" | "activos" | "inactivos" | "administradores";
 type ClaveKpi = "total" | "activos" | "administradores" | "delegados" | "inactivos";
@@ -145,6 +145,42 @@ const ETIQUETAS_USUARIOS = Object.fromEntries(
 );
 
 /** El filtro bajo cada columna (botón «Filtros»). Rol, estado y acceso, combobox. */
+/** Columnas del Excel por columna visible: «Usuario» sale como nombre y correo. */
+const EXPORTAR_USUARIOS: Record<string, ColumnaExportable<Usuario>[]> = {
+  nombre: [
+    { clave: "nombre", etiqueta: "Usuario", valor: (u) => u.nombre_usuario },
+    { clave: "correo", etiqueta: "Correo", valor: (u) => u.email_usuario },
+  ],
+  rol: [{ clave: "rol", etiqueta: "Rol", valor: (u) => ROL_POR_VALOR.get(u.rol_usuario)?.etiqueta ?? u.rol_usuario }],
+  acceso: [
+    {
+      clave: "acceso",
+      etiqueta: "Acceso",
+      valor: (u) =>
+        u.es_administrador
+          ? "Acceso total"
+          : u.permisos.length > 0
+            ? `${u.permisos.length} ${u.permisos.length === 1 ? "permiso" : "permisos"}`
+            : "Sin permisos",
+    },
+  ],
+  estado: [
+    {
+      clave: "estado",
+      etiqueta: "Estado",
+      valor: (u) => (!u.is_active ? "Inactivo" : u.debe_cambiar_password ? "Contraseña temporal" : "Activo"),
+    },
+  ],
+  ultimo_acceso: [
+    {
+      clave: "ultimo_acceso",
+      etiqueta: "Último acceso",
+      valor: (u) => (u.ultimo_login_exitoso ? fechaISO(u.ultimo_login_exitoso, true) : "Nunca"),
+    },
+  ],
+  alta: [{ clave: "alta", etiqueta: "Alta", valor: (u) => fechaISO(u.fecha_creacion) }],
+};
+
 const FILTROS_USUARIOS: DefsFiltros<Usuario> = {
   nombre: { tipo: "texto", valor: (u) => `${u.nombre_usuario} ${u.email_usuario}` },
   rol: { tipo: "opciones", valor: (u) => u.rol_usuario, opciones: ROLES.map((r) => ({ valor: r.valor, etiqueta: r.etiqueta })) },
@@ -467,150 +503,168 @@ export function UsersPage() {
 
   return (
     <>
-      <div className="topbar gestion-topbar">
-        <div className="gestion-titulo">
-          <h1>Usuarios</h1>
-          <p>Gestiona quién trabaja en {negocioActivo?.nombre ?? "tu negocio"}, su rol y lo que puede hacer en el panel</p>
-        </div>
-        <div className="gestion-topbar-acciones">
-          <Tooltip label="Actualizar" posicion="abajo">
-            <button
-              type="button"
-              className="btn-icon gestion-actualizar-icono"
-              onClick={cargar}
-              disabled={cargando}
-              aria-label="Actualizar usuarios"
-            >
-              <RefreshCw size={16} className={cargando ? "girando" : ""} />
-            </button>
-          </Tooltip>
-          {puedeCrear && (
-            <button type="button" className="btn primario" onClick={abrirNuevo}>
-              <Plus size={16} /> Nuevo usuario
-            </button>
-          )}
-        </div>
-      </div>
+      <HeroVista
+        titulo="Usuarios"
+        kpis={
+          <div className="kpis-gestion">
+            <TarjetaKpi
+              tono="neutro"
+              icono={<Users size={18} />}
+              etiqueta="Total usuarios"
+              valor={kpis ? kpis.total.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "total"}
+              descripcion="Ver todo el equipo"
+              onClick={() => aplicarKpi("total")}
+            />
+            <TarjetaKpi
+              tono="verde"
+              icono={<UserCheck size={18} />}
+              etiqueta="Activos"
+              valor={kpis ? kpis.activos.toLocaleString("es-CO") : null}
+              pie={kpis && kpis.sinAccesoReciente > 0 ? `${kpis.sinAccesoReciente} sin entrar en 30 días` : undefined}
+              activa={kpiActivo === "activos"}
+              descripcion="Ver los usuarios que pueden entrar al panel"
+              onClick={() => aplicarKpi("activos")}
+            />
+            <TarjetaKpi
+              tono="azul"
+              icono={<ShieldCheck size={18} />}
+              etiqueta="Administradores"
+              valor={kpis ? kpis.administradores.toLocaleString("es-CO") : null}
+              pie="Acceso total al negocio"
+              activa={kpiActivo === "administradores"}
+              descripcion="Ver los usuarios con acceso total"
+              onClick={() => aplicarKpi("administradores")}
+            />
+            <TarjetaKpi
+              tono="violeta"
+              icono={<Key size={18} />}
+              etiqueta="Con permisos delegados"
+              valor={kpis ? kpis.delegados.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "delegados"}
+              descripcion="Ver los usuarios con permisos concedidos uno a uno"
+              onClick={() => aplicarKpi("delegados")}
+            />
+            <TarjetaKpi
+              tono="ambar"
+              icono={<UserX size={18} />}
+              etiqueta="Inactivos"
+              valor={kpis ? kpis.inactivos.toLocaleString("es-CO") : null}
+              activa={kpiActivo === "inactivos"}
+              descripcion="Ver los usuarios sin acceso al panel"
+              onClick={() => aplicarKpi("inactivos")}
+            />
+          </div>
+        }
+        descripcion={<>Gestiona quién trabaja en {negocioActivo?.nombre ?? "tu negocio"}, su rol y lo que puede hacer en el panel</>}
+      />
 
       <div className="contenido gestion-vista">
-        <div className="kpis-gestion">
-          <TarjetaKpi
-            tono="neutro"
-            icono={<Users size={18} />}
-            etiqueta="Total usuarios"
-            valor={kpis ? kpis.total.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "total"}
-            descripcion="Ver todo el equipo"
-            onClick={() => aplicarKpi("total")}
-          />
-          <TarjetaKpi
-            tono="verde"
-            icono={<UserCheck size={18} />}
-            etiqueta="Activos"
-            valor={kpis ? kpis.activos.toLocaleString("es-CO") : null}
-            pie={kpis && kpis.sinAccesoReciente > 0 ? `${kpis.sinAccesoReciente} sin entrar en 30 días` : undefined}
-            activa={kpiActivo === "activos"}
-            descripcion="Ver los usuarios que pueden entrar al panel"
-            onClick={() => aplicarKpi("activos")}
-          />
-          <TarjetaKpi
-            tono="azul"
-            icono={<ShieldCheck size={18} />}
-            etiqueta="Administradores"
-            valor={kpis ? kpis.administradores.toLocaleString("es-CO") : null}
-            pie="Acceso total al negocio"
-            activa={kpiActivo === "administradores"}
-            descripcion="Ver los usuarios con acceso total"
-            onClick={() => aplicarKpi("administradores")}
-          />
-          <TarjetaKpi
-            tono="violeta"
-            icono={<Key size={18} />}
-            etiqueta="Con permisos delegados"
-            valor={kpis ? kpis.delegados.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "delegados"}
-            descripcion="Ver los usuarios con permisos concedidos uno a uno"
-            onClick={() => aplicarKpi("delegados")}
-          />
-          <TarjetaKpi
-            tono="ambar"
-            icono={<UserX size={18} />}
-            etiqueta="Inactivos"
-            valor={kpis ? kpis.inactivos.toLocaleString("es-CO") : null}
-            activa={kpiActivo === "inactivos"}
-            descripcion="Ver los usuarios sin acceso al panel"
-            onClick={() => aplicarKpi("inactivos")}
-          />
-        </div>
 
         <section className="panel gestion-modulo" aria-label="Lista de usuarios">
-          <div className="gestion-modulo-cab">
-            <div className="gestion-tabs" role="tablist" aria-label="Segmento">
-              {OPCIONES_SEGMENTO.map((o) => (
-                <button
-                  key={o.valor}
-                  type="button"
-                  role="tab"
-                  aria-selected={segmento === o.valor}
-                  className={segmento === o.valor ? "activo" : ""}
-                  onClick={() => {
-                    setSegmento(o.valor);
-                    setKpiPulsado(null);
-                  }}
-                >
-                  {o.etiqueta}
+          {/* Una sola línea: el buscador y, a la derecha, las acciones. */}
+          <BarraTabla
+            busqueda={{
+              valor: busqueda,
+              onCambiar: (v) => {
+                setBusqueda(v);
+                setKpiPulsado(null);
+              },
+              placeholder: "Buscar por nombre o correo…",
+              etiqueta: "Buscar usuarios",
+            }}
+            izquierda={
+              hayFiltros && (
+                <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
+                  <X size={14} /> Limpiar filtros
                 </button>
-              ))}
-            </div>
-            <p className="gestion-meta" aria-live="polite">
-              {cargandoInicial ? (
-                "Cargando…"
-              ) : error ? null : (
+              )
+            }
+          >
+            <MenuFiltros
+              columnas={columnasVisibles}
+              defs={FILTROS_USUARIOS}
+              etiquetas={ETIQUETAS_USUARIOS}
+              valores={filtros.valores}
+              onCambiar={(clave, valor) => {
+                filtros.cambiar(clave, valor);
+                setKpiPulsado(null);
+              }}
+              activos={filtros.activos + (segmento !== "todos" ? 1 : 0) + (soloDelegados ? 1 : 0)}
+              onLimpiar={() => {
+                setSegmento("todos");
+                setSoloDelegados(false);
+                filtros.limpiar();
+                setKpiPulsado(null);
+              }}
+              antes={
                 <>
-                  <strong>{lista.length.toLocaleString("es-CO")}</strong> usuario{lista.length === 1 ? "" : "s"}
-                  {hayFiltros && kpis ? ` de ${kpis.total.toLocaleString("es-CO")}` : ""}
+                  <div className="menu-filtros-grupo">
+                    <span className="menu-filtros-titulo" id="usuarios-segmento">Segmento</span>
+                    <div className="menu-filtros-opciones" role="radiogroup" aria-labelledby="usuarios-segmento">
+                      {OPCIONES_SEGMENTO.map((o) => (
+                        <button
+                          key={o.valor}
+                          type="button"
+                          role="radio"
+                          aria-checked={segmento === o.valor}
+                          className={segmento === o.valor ? "activo" : ""}
+                          onClick={() => {
+                            setSegmento(o.valor);
+                            setKpiPulsado(null);
+                          }}
+                        >
+                          {o.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {soloDelegados && (
+                    <div className="menu-filtros-grupo">
+                      <span className="menu-filtros-titulo">Indicador aplicado</span>
+                      <div className="menu-filtros-opciones">
+                        <button
+                          type="button"
+                          className="activo"
+                          onClick={() => {
+                            setSoloDelegados(false);
+                            setKpiPulsado(null);
+                          }}
+                          aria-label="Quitar: solo con permisos delegados"
+                        >
+                          Solo con permisos delegados <X size={12} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </>
-              )}
-            </p>
-          </div>
-
-          <div className="gestion-toolbar">
-            <div className="buscador gestion-buscador">
-              <Search size={16} />
-              <input
-                type="search"
-                placeholder="Buscar por nombre o correo…"
-                value={busqueda}
-                onChange={(e) => {
-                  setBusqueda(e.target.value);
-                  setKpiPulsado(null);
-                }}
-                aria-label="Buscar usuarios"
-              />
-              {busqueda && (
-                <button
-                  type="button"
-                  className="gestion-buscador-fin gestion-buscador-limpiar"
-                  onClick={() => setBusqueda("")}
-                  aria-label="Borrar búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-            {hayFiltros && (
-              <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
-                <X size={14} /> Limpiar filtros
-              </button>
-            )}
-            <BotonFiltros abiertos={filtros.abiertos} activos={filtros.activos} onAlternar={filtros.alternar} />
+              }
+            />
             <ColumnPickerButton
               estado={columnasEstado}
               etiquetas={ETIQUETAS_USUARIOS}
               onAlternar={alternarColumna}
               onRestablecer={restablecerColumnas}
+              redondo
             />
-          </div>
+            <BotonExportarExcel
+              titulo="Usuarios"
+              archivo="usuarios"
+              columnas={columnasVisibles.flatMap((c) => EXPORTAR_USUARIOS[c] ?? [])}
+              filas={lista}
+              notas={hayFiltros ? "Lista filtrada, tal como se ve en el panel." : ""}
+              disabled={cargandoInicial}
+            />
+            <AccionRedonda
+              icono={RefreshCw}
+              etiqueta="Actualizar"
+              ariaLabel="Actualizar usuarios"
+              onClick={cargar}
+              disabled={cargando}
+              girando={cargando}
+            />
+            {puedeCrear && <AccionRedonda icono={Plus} etiqueta="Nuevo usuario" onClick={abrirNuevo} primaria />}
+          </BarraTabla>
 
           <div
             className={`tabla-scroll gestion-tabla-scroll ${actualizando ? "actualizando" : ""}`}
@@ -635,18 +689,6 @@ export function UsersPage() {
                     <span className="sr-only">Acciones</span>
                   </th>
                 </tr>
-                {filtros.abiertos && (
-                  <FilaFiltros
-                    columnas={columnasVisibles}
-                    defs={FILTROS_USUARIOS}
-                    etiquetas={ETIQUETAS_USUARIOS}
-                    valores={filtros.valores}
-                    onCambiar={(clave, valor) => {
-                      filtros.cambiar(clave, valor);
-                      setKpiPulsado(null);
-                    }}
-                  />
-                )}
               </thead>
               <tbody>
                 {cargandoInicial ? (

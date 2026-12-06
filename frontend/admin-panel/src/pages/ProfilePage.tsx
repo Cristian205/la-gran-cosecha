@@ -20,6 +20,7 @@ import { useAuth } from "../auth/AuthContext";
 import { Modal } from "../components/Modal";
 import { extraerMensajeError, formatoFecha } from "../utils";
 import { alertaExito } from "../utils/alertas";
+import HeroVista from "../components/HeroVista";
 
 /** El rol de la pertenencia es el que decide el acceso; `rol_usuario` solo es
  *  la etiqueta heredada del panel de un solo negocio. */
@@ -178,9 +179,12 @@ export function ProfilePage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>Perfil</h1>
-      </div>
+      <HeroVista
+        icono={UserRound}
+        seccion="Tu cuenta"
+        titulo="Perfil"
+        descripcion="Tus datos de acceso, contraseña y la información de tu cuenta."
+      />
 
       <div className="contenido perfil">
         <section className="panel perfil-hero" aria-labelledby="perfil-nombre-titulo">

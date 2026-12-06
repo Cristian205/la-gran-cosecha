@@ -116,6 +116,7 @@ import "./plano.css";
 import "./plano-v2.css";
 import "./plano-v3.css";
 import "./planificacion.css";
+import HeroVista from "../../components/HeroVista";
 
 // three.js pesa: se descarga solo al abrir esta pantalla.
 const Furgon3D = lazy(() => import("./Furgon3D"));
@@ -1075,13 +1076,11 @@ export default function PlanoPage() {
     </nav>
   );
   const cabecera = (acciones?: ReactNode) => (
-    <div className="topbar gestion-topbar">
-      <div className="gestion-titulo">
-        <h1>{infoPestana.titulo}</h1>
-        <p>{infoPestana.texto}</p>
-      </div>
-      {acciones && <div className="gestion-topbar-acciones">{acciones}</div>}
-    </div>
+    <HeroVista
+      titulo={infoPestana.titulo}
+      descripcion={infoPestana.texto}
+      acciones={acciones}
+    />
   );
 
   if (!b && pestana === "medidas") {
@@ -1217,72 +1216,93 @@ export default function PlanoPage() {
 
     return (
       <>
-        <div className="topbar gestion-topbar">
-          <div className="gestion-titulo">
-            <h1>{infoPestana.titulo}</h1>
-            <p>{infoPestana.texto}</p>
-          </div>
-          <div className="gestion-topbar-acciones">
+        <HeroVista
+          titulo={infoPestana.titulo}
+          kpis={
+            <div className="kpis-gestion">
+              <TarjetaKpi
+                tono="neutro"
+                icono={<Truck size={18} />}
+                etiqueta="Total despachos"
+                valor={cargando ? null : conteos.total.toLocaleString("es-CO")}
+                activa={kpiActivo === "todos"}
+                descripcion="Ver todos los despachos"
+                onClick={() => aplicarKpi("todos")}
+              />
+              <TarjetaKpi
+                tono="azul"
+                icono={<CalendarClock size={18} />}
+                etiqueta="Para mañana"
+                valor={cargando ? null : conteos.manana.length.toLocaleString("es-CO")}
+                pie={!cargando && `${conteos.manana.reduce((a, p) => a + p.total_canastillas, 0).toLocaleString("es-CO")} canastillas`}
+                activa={kpiActivo === "manana"}
+                descripcion="Ver los despachos de mañana"
+                onClick={() => aplicarKpi("manana")}
+              />
+              <TarjetaKpi
+                tono="ambar"
+                icono={<FilePen size={18} />}
+                etiqueta="Borradores"
+                valor={cargando ? null : conteos.borradores.toLocaleString("es-CO")}
+                activa={kpiActivo === "borrador"}
+                descripcion="Ver los despachos que aún no se confirman"
+                onClick={() => aplicarKpi("borrador")}
+              />
+              <TarjetaKpi
+                tono="verde"
+                icono={<ShieldCheck size={18} />}
+                etiqueta="Confirmados"
+                valor={cargando ? null : conteos.confirmados.toLocaleString("es-CO")}
+                activa={kpiActivo === "confirmado"}
+                descripcion="Ver los despachos confirmados"
+                onClick={() => aplicarKpi("confirmado")}
+              />
+              <TarjetaKpi
+                tono="violeta"
+                icono={<Package size={18} />}
+                etiqueta="Canastillas programadas"
+                valor={cargando ? null : conteos.canastillasProximas.toLocaleString("es-CO")}
+                pie={!cargando && `en ${conteos.proximos} despacho${conteos.proximos === 1 ? "" : "s"} desde hoy`}
+                activa={kpiActivo === "proximos"}
+                descripcion="Ver los despachos de hoy en adelante"
+                onClick={() => aplicarKpi("proximos")}
+              />
+            </div>
+          }
+          descripcion={infoPestana.texto}
+          acciones={
+            <>
             {botonActualizar}
             {puedeArmar && (
               <button type="button" className="btn primario" onClick={nuevo} disabled={sinMedidas}>
                 <Plus size={16} /> Nuevo despacho
               </button>
             )}
+            </>
+          }
+        >
+          <div className="buscador gestion-buscador">
+            <Search size={16} />
+            <input
+              type="search"
+              placeholder="Buscar por despacho, vehículo o fecha…"
+              value={busqueda}
+              onChange={(e) => {
+                setBusqueda(e.target.value);
+                setKpiPulsado(null);
+              }}
+              aria-label="Buscar despachos"
+            />
+            {busqueda && (
+              <button type="button" className="gestion-buscador-fin gestion-buscador-limpiar" onClick={() => setBusqueda("")} aria-label="Borrar búsqueda">
+                <X size={14} />
+              </button>
+            )}
           </div>
-        </div>
+        </HeroVista>
 
         <div className="contenido gestion-vista plano">
           {navegacion}
-          <div className="kpis-gestion">
-            <TarjetaKpi
-              tono="neutro"
-              icono={<Truck size={18} />}
-              etiqueta="Total despachos"
-              valor={cargando ? null : conteos.total.toLocaleString("es-CO")}
-              activa={kpiActivo === "todos"}
-              descripcion="Ver todos los despachos"
-              onClick={() => aplicarKpi("todos")}
-            />
-            <TarjetaKpi
-              tono="azul"
-              icono={<CalendarClock size={18} />}
-              etiqueta="Para mañana"
-              valor={cargando ? null : conteos.manana.length.toLocaleString("es-CO")}
-              pie={!cargando && `${conteos.manana.reduce((a, p) => a + p.total_canastillas, 0).toLocaleString("es-CO")} canastillas`}
-              activa={kpiActivo === "manana"}
-              descripcion="Ver los despachos de mañana"
-              onClick={() => aplicarKpi("manana")}
-            />
-            <TarjetaKpi
-              tono="ambar"
-              icono={<FilePen size={18} />}
-              etiqueta="Borradores"
-              valor={cargando ? null : conteos.borradores.toLocaleString("es-CO")}
-              activa={kpiActivo === "borrador"}
-              descripcion="Ver los despachos que aún no se confirman"
-              onClick={() => aplicarKpi("borrador")}
-            />
-            <TarjetaKpi
-              tono="verde"
-              icono={<ShieldCheck size={18} />}
-              etiqueta="Confirmados"
-              valor={cargando ? null : conteos.confirmados.toLocaleString("es-CO")}
-              activa={kpiActivo === "confirmado"}
-              descripcion="Ver los despachos confirmados"
-              onClick={() => aplicarKpi("confirmado")}
-            />
-            <TarjetaKpi
-              tono="violeta"
-              icono={<Package size={18} />}
-              etiqueta="Canastillas programadas"
-              valor={cargando ? null : conteos.canastillasProximas.toLocaleString("es-CO")}
-              pie={!cargando && `en ${conteos.proximos} despacho${conteos.proximos === 1 ? "" : "s"} desde hoy`}
-              activa={kpiActivo === "proximos"}
-              descripcion="Ver los despachos de hoy en adelante"
-              onClick={() => aplicarKpi("proximos")}
-            />
-          </div>
 
           <section className="panel gestion-modulo" aria-label="Lista de despachos">
             <div className="gestion-modulo-cab">
@@ -1317,24 +1337,6 @@ export default function PlanoPage() {
             </div>
 
             <div className="gestion-toolbar">
-              <div className="buscador gestion-buscador">
-                <Search size={16} />
-                <input
-                  type="search"
-                  placeholder="Buscar por despacho, vehículo o fecha…"
-                  value={busqueda}
-                  onChange={(e) => {
-                    setBusqueda(e.target.value);
-                    setKpiPulsado(null);
-                  }}
-                  aria-label="Buscar despachos"
-                />
-                {busqueda && (
-                  <button type="button" className="gestion-buscador-fin gestion-buscador-limpiar" onClick={() => setBusqueda("")} aria-label="Borrar búsqueda">
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
               {hayFiltros && (
                 <button type="button" className="btn-limpiar" onClick={limpiarFiltros}>
                   <X size={14} /> Limpiar filtros

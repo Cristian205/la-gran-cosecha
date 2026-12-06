@@ -370,6 +370,25 @@ class MembershipPlataformaSerializer(serializers.Serializer):
     activo = serializers.BooleanField()
 
 
+class DarAccesoSerializer(serializers.Serializer):
+    """
+    Dar acceso a alguien a un negocio desde la plataforma.
+
+    Es la puerta de entrada de un negocio recién creado: sin nadie dentro, su
+    propio panel —que es donde se administra el equipo— no tiene quién lo
+    abra. Por eso solo ofrece los roles con acceso total: el resto del equipo
+    lo da de alta ese dueño o administrador, con el contexto que la
+    plataforma no tiene.
+    """
+
+    email = serializers.EmailField()
+    nombre = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    rol = serializers.ChoiceField(choices=[("OWNER", "Dueño"), ("ADMIN", "Administrador")], default="OWNER")
+
+    def validate_email(self, valor):
+        return valor.strip().lower()
+
+
 class SubscriptionSerializer(serializers.ModelSerializer):
     negocio = serializers.CharField(source="tenant.nombre", read_only=True)
     plan_nombre = serializers.CharField(source="plan.nombre", read_only=True)

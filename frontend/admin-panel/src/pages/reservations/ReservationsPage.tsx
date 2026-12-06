@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
-  CalendarClock,
   Check,
   CheckCheck,
   Clock,
@@ -30,6 +29,7 @@ import { Modal } from "../../components/Modal";
 import { extraerMensajeError, tienePermiso } from "../../utils";
 import { useAuth } from "../../auth/AuthContext";
 import { alertaError, alertaExito } from "../../utils/alertas";
+import HeroVista from "../../components/HeroVista";
 
 /**
  * Con qué ícono se pinta cada transición de estado. El NOMBRE lo sigue
@@ -142,24 +142,25 @@ export function ReservationsPage() {
 
   return (
     <div className="pagina">
-      <div className="cabecera-pagina">
-        <h2>
-          <CalendarClock size={18} /> Reservas
-        </h2>
-        <div className="acciones">
-          <input type="date" value={dia} onChange={(e) => setDia(e.target.value)} />
-          {puedeAdministrar && (
-            <button className="btn secundario" onClick={() => setAjustes(true)}>
-              <Settings2 size={15} /> Ajustes
-            </button>
-          )}
-          {puedeReservar && recursos.length > 0 && (
-            <button className="btn" onClick={() => setNueva(true)}>
-              <Plus size={15} /> Reservar
-            </button>
-          )}
-        </div>
-      </div>
+      <HeroVista
+        titulo="Reservas"
+        descripcion="Agenda del día: reservas por mesa o recurso, confirmaciones y llegadas."
+        acciones={
+          <>
+            <input type="date" value={dia} onChange={(e) => setDia(e.target.value)} />
+            {puedeAdministrar && (
+              <button className="btn secundario" onClick={() => setAjustes(true)}>
+                <Settings2 size={15} /> Ajustes
+              </button>
+            )}
+            {puedeReservar && recursos.length > 0 && (
+              <button className="btn" onClick={() => setNueva(true)}>
+                <Plus size={15} /> Reservar
+              </button>
+            )}
+          </>
+        }
+      />
 
       {cargando ? (
         <p className="vacio">Cargando…</p>
