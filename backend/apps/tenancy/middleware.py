@@ -34,6 +34,7 @@ import secrets
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import connection
 
 from .context import establecer_tenant, limpiar_ambito, restablecer
 from .db import declarar_tenant_en_la_base
@@ -76,6 +77,11 @@ class TenantMiddleware:
             # En un worker con hilos el contexto se reutiliza entre peticiones;
             # sin este reset, el tenant de una se filtraría a la siguiente.
             restablecer(token)
+            # Dentro de una transacción ajena —la de cada test— el `SET LOCAL`
+            # sobrevive a la petición y la siguiente consulta seguiría acotada a
+            # este negocio. Sin ella ya se deshizo solo, y aquí no se hace nada.
+            if connection.in_atomic_block and not connection.needs_rollback:
+                declarar_tenant_en_la_base(None)
 
     # ------------------------------------------------------------------
     def _resolver(self, request):

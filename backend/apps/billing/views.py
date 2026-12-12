@@ -22,6 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.tenancy.context import ambito_de_plataforma, usar_tenant
+from apps.tenancy.db import declarar_tenant_en_la_base
 from apps.tenancy.middleware import limpiar_cache_de_dominio
 from apps.tenancy.models import Domain, Tenant
 
@@ -300,6 +301,9 @@ class NegocioViewSet(BaseDePlataforma):
         datos = entrada.validated_data
 
         with ambito_de_plataforma(), transaction.atomic():
+            # El mismo ámbito, dicho a la base: la petición puede venir con otro
+            # negocio declarado, y la RLS rechazaría las filas del nuevo.
+            declarar_tenant_en_la_base(None)
             negocio = Tenant.objects.create(
                 slug=datos["slug"],
                 nombre=datos["nombre"],

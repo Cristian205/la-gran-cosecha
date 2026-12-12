@@ -20,7 +20,7 @@ def sugerido(api, categoria, unidad):
     r = api.post(
         "/api/orders/",
         {
-            "cliente": {"nombre": "Doña Marta", "autoriza_datos": True},
+            "cliente": {"nombre": "Doña Marta", "negocio": "Tienda de Marta", "autoriza_datos": True},
             "personalizados": [
                 {"nombre": "papa criolla", "cantidad": "4", "unidad_id": unidad.id, "categoria_id": categoria.id}
             ],

@@ -25,6 +25,7 @@ def pedidos(api, presentacion):
             {
                 "cliente": {
                     "nombre": f"Cliente {i}",
+                    "negocio": f"Tienda {i}",
                     "direccion": "Calle 1 # 2-3",
                     "autoriza_datos": True,
                 },

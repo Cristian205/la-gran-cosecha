@@ -1498,7 +1498,7 @@ def test_0053_quita_solo_ese_enlace_de_la_cabecera():
 
 
 @pytest.mark.django_db(transaction=True)
-def test_0053_corrige_lo_publicado_y_respeta_el_borrador():
+def test_0053_corrige_lo_publicado_y_respeta_el_borrador(base_migrada_al_terminar):
     from django.db import connection
     from django.db.migrations.executor import MigrationExecutor
 

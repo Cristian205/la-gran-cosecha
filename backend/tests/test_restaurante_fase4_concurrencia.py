@@ -43,8 +43,10 @@ def test_dos_confirmaciones_a_la_vez_por_el_ultimo_plato(negocio, presentacion, 
 
     monkeypatch.setattr(timezone, "now", lambda: MARTES_13H)
     for slug in ("menus", "pedidos-mesa"):
+        # No se da por sembrado: un test transaccional anterior vacía la base.
+        modulo, _ = ProductoComercial.objects.get_or_create(slug=slug, defaults={"nombre": slug})
         TenantModulo.objects.get_or_create(
-            tenant=negocio, modulo=ProductoComercial.objects.get(slug=slug), defaults={"activo": True}
+            tenant=negocio, modulo=modulo, defaults={"activo": True}
         )
     menu = Menu.objects.create(
         nombre="Almuerzo", fecha=MARTES_13H.date(), hora_inicio=time(12), hora_fin=time(15),

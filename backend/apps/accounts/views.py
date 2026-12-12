@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.common.permissions import EsAdministrador, es_owner, es_owner_de, requiere_permiso
 
+from apps.tenancy.db import declarar_tenant_en_la_base
 from apps.tenancy.models import Membership
 from apps.tenancy.viewsets import ExigeNegocioMixin
 
@@ -235,7 +236,11 @@ class LoginView(APIView):
         try:
             # La marca del correo es la del negocio por el que entrará. Con
             # varios, la del primero: es el que el panel abrirá por defecto.
-            enviar_codigo_otp(user, otp_code, _negocio_por_defecto(user, request=request))
+            destino = _negocio_por_defecto(user, request=request)
+            # Puede no ser el negocio con el que llegó la petición, y su marca
+            # se lee de una tabla con RLS.
+            declarar_tenant_en_la_base(destino)
+            enviar_codigo_otp(user, otp_code, destino)
         except Exception:  # noqa: BLE001
             # Sin esto el fallo real de SMTP (credenciales, remitente rechazado,
             # timeout) queda invisible detrás del 500 genérico de abajo.
