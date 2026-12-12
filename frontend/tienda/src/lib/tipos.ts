@@ -161,6 +161,25 @@ export interface ItemCarrito {
   minimo?: number;
   paso?: number;
   decimales?: number;
+  /**
+   * Identidad de la línea cuando la presentación sola no basta: la misma
+   * bandeja con y sin aguacate son dos líneas. Sin ella —lo normal fuera de
+   * las tiendas de compra directa— la línea es su presentación.
+   */
+  clave?: string;
+  /** Lo que se eligió para el plato. `precioUnitario` ya incluye los extras. */
+  opciones?: OpcionElegida[];
+  /** Lo que la cocina debe saber de esta línea. */
+  nota?: string;
+  /** Para volver a abrir el plato desde el carrito. */
+  slug?: string;
+}
+
+export interface OpcionElegida {
+  id: number;
+  grupo: string;
+  nombre: string;
+  precioExtra: number;
 }
 
 export interface ItemPersonalizado {
@@ -259,6 +278,12 @@ export interface SiteConfig {
    * verdad rechaza el pedido es el servidor.
    */
   acepta_pedidos_online?: boolean;
+  /**
+   * La tienda vende al consumidor final y cobra en el momento: precios en
+   * firme, personalización del producto, domicilio y pago en línea. Cambia la
+   * tarjeta, el detalle, el carrito y el checkout (ver `componentes/carta/`).
+   */
+  compra_directa?: boolean;
   /**
    * Cómo se reconoce a un cliente que vuelve. "nombre": como siempre.
    * "cedula": se identifica con su cédula, da sus datos una sola vez y puede

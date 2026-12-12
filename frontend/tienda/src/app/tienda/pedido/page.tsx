@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { CheckoutCarta } from "@/componentes/carta/CheckoutCarta";
+import { configuracionDeLaTienda } from "@/lib/negocio";
 import { CheckoutPage } from "@/paginas/CheckoutPage";
 
 export const metadata: Metadata = {
@@ -8,6 +10,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function Pedido() {
-  return <CheckoutPage />;
+export default async function Pedido() {
+  const config = await configuracionDeLaTienda();
+  return config?.compra_directa ? <CheckoutCarta /> : <CheckoutPage />;
 }

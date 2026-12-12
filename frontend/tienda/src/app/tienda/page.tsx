@@ -68,7 +68,7 @@ export default async function Tienda({
   // siembra `CatalogoProvider` para que el rastreador no vea un esqueleto de
   // carga. Se busca por TIPO y no por un id fijo porque la composición decide
   // cuál bloque es "el" grid del catálogo, no este archivo.
-  const bloqueGrid = bloques.find((b) => b.tipo === "grid-productos");
+  const bloqueGrid = bloques.find((b) => b.tipo === "grid-productos" || b.tipo === "carta-catalogo");
   const datosIniciales = bloqueGrid
     ? (datos[bloqueGrid.id] as Paginated<Producto> | undefined)
     : undefined;
@@ -80,7 +80,12 @@ export default async function Tienda({
   const categoriasBrutas = bloqueCategorias
     ? (datos[bloqueCategorias.id] as Paginated<Categoria> | Categoria[] | undefined)
     : undefined;
-  const categoriasIniciales = categoriasBrutas ? desempaquetar(categoriasBrutas) : undefined;
+  const categoriasIniciales = categoriasBrutas
+    ? desempaquetar(categoriasBrutas)
+    : // `carta-catalogo` lleva las categorías dentro: se resuelven aquí mismo.
+      bloqueGrid?.tipo === "carta-catalogo"
+      ? await categoriasDeLaTienda()
+      : undefined;
 
   if (parametros.editor === "1") {
     return (

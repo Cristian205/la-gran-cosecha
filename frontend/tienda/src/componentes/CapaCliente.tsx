@@ -11,6 +11,8 @@ import { WhatsAppButton } from "./WhatsAppButton";
 import { AvisoCookies } from "./AvisoCookies";
 import { AvisoAgregado } from "./tienda/AvisoAgregado";
 import { ProductQuickView } from "./tienda/ProductQuickView";
+import { BarraCarritoCarta, CarritoCarta } from "./carta/CarritoCarta";
+import { DetallePlato } from "./carta/DetallePlato";
 import { useCart } from "@/estado/carrito";
 import { useClienteTienda } from "@/estado/clienteTienda";
 import { useTienda } from "@/estado/tienda";
@@ -100,7 +102,7 @@ export function CapaCliente({
   // En el checkout el pedido YA es la página, con su total fijo abajo: la
   // barra "Ver pedido" llevaría al mismo sitio y en el móvil tapaba ese total.
   const ruta = usePathname();
-  const enCheckout = ruta === "/tienda/pedido";
+  const enCheckout = ruta === "/tienda/pedido" || ruta.startsWith("/tienda/pedido/");
   // En la mesa se pide con su propia barra (`ExperienciaMesa`): el carrito de
   // la tienda es otro pedido —con envío y datos de cliente— y mostrar los dos
   // haría que alguien sentado en el restaurante pidiera a domicilio.
@@ -141,7 +143,10 @@ export function CapaCliente({
         >
           {children}
           <WhatsAppButton />
-          {!enCheckout && !enMesa && (
+          {!enCheckout && !enMesa && config.compra_directa && (
+            <BarraCarritoCarta onAbrir={() => setCarritoAbierto(true)} />
+          )}
+          {!enCheckout && !enMesa && !config.compra_directa && (
             <>
               <MobileCartBar onAbrir={() => setCarritoAbierto(true)} />
               <BarraPedidoEscritorio onAbrir={() => setCarritoAbierto(true)} />
@@ -150,8 +155,15 @@ export function CapaCliente({
           <AvisoAgregado />
           <InstalarApp />
           <AvisoCookies />
-          <ProductQuickView />
-          {carritoAbierto && <CartDrawer onCerrar={() => setCarritoAbierto(false)} />}
+          {/* Compra directa: el mismo estado (carrito, detalle abierto), otra
+              experiencia encima. Ver `componentes/carta/`. */}
+          {config.compra_directa ? <DetallePlato /> : <ProductQuickView />}
+          {carritoAbierto &&
+            (config.compra_directa ? (
+              <CarritoCarta onCerrar={() => setCarritoAbierto(false)} />
+            ) : (
+              <CartDrawer onCerrar={() => setCarritoAbierto(false)} />
+            ))}
         </ContextoEnvoltorio.Provider>
       </ContextoCategorias.Provider>
       </ContextoConfig.Provider>

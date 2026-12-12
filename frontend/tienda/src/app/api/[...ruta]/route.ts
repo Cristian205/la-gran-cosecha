@@ -28,6 +28,8 @@ const ESCRITURAS = [
   /^\/orders\/$/,
   /^\/contact\/messages\/$/,
   /^\/orders-cliente\/(consultar|historial)\/$/,
+  // La compra directa. Incluso sus lecturas van por POST: ver `lib/compra.ts`.
+  /^\/compra\/((opciones|estado|reintentar)\/)?$/,
 ];
 
 /**

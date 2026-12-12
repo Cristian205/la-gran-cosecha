@@ -31,7 +31,9 @@ export function useAgregarAlCarrito(duracionMs = 1400) {
       agregarAlCarrito(item);
       avisar({
         nombre: item.productoNombre,
-        detalle: `${formatoCantidad(item.cantidad, item.permiteFraccion)} · ${item.presentacionNombre}`,
+        detalle: [formatoCantidad(item.cantidad, item.permiteFraccion), item.presentacionNombre]
+          .filter(Boolean)
+          .join(" · "),
         imagenUrl: item.imagenUrl,
       });
       setAgregado(true);

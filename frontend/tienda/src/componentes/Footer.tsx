@@ -13,6 +13,7 @@ import { whatsappHref } from "@/lib/utiles";
 import { WhatsAppLineaIcon } from "@/componentes/icons/WhatsAppLineaIcon";
 import { srcSetImagen } from "@/lib/imagen";
 import { claseDeVariante } from "@/bloques/Seccion";
+import { PieCarta } from "@/componentes/carta/PieCarta";
 
 /**
  * `columnas` es el pie aprobado, con la vitrina y la foto del camión: el de
@@ -91,6 +92,21 @@ interface Props {
   variante?: string;
 }
 
+/** El bloque «pie». `carta` tiene su propio componente: ver `carta/PieCarta`. */
+export function Footer(props: Props = {}) {
+  if (props.variante !== "carta") return <FooterTienda {...props} />;
+  return (
+    <PieCarta
+      lema={props.lema}
+      enlaces={props.enlaces}
+      max_categorias={props.max_categorias}
+      nota_legal={props.nota_legal}
+      legales={ENLACES_PIE}
+      credito={{ nombre: PROPIETARIO_PLATAFORMA, href: SITIO_PLATAFORMA }}
+    />
+  );
+}
+
 /** Envuelve la primera aparición de `palabra` en un <em>. */
 function resaltar(texto: string, palabra: string): ReactNode {
   const i = palabra ? texto.toLowerCase().indexOf(palabra.toLowerCase()) : -1;
@@ -117,7 +133,7 @@ function resaltar(texto: string, palabra: string): ReactNode {
  * Los datos de contacto salen de la configuración del negocio y aparecen una
  * sola vez.
  */
-export function Footer({
+function FooterTienda({
   titular = "Tu negocio merece productos frescos todos los días",
   titular_resaltado = "frescos",
   antetitulo = "Del campo a tu negocio",

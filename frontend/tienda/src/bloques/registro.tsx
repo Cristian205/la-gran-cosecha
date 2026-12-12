@@ -35,6 +35,14 @@ import { Marquesina } from "./Marquesina";
 import { TextoLibre } from "./TextoLibre";
 import { Video } from "./Video";
 import { HorariosUbicacion } from "./HorariosUbicacion";
+import { CartaCatalogo } from "./carta/CartaCatalogo";
+import { CartaCategorias } from "./carta/CartaCategorias";
+import { CartaFavoritos } from "./carta/CartaFavoritos";
+import { CartaHero } from "./carta/CartaHero";
+import { CartaHistoria } from "./carta/CartaHistoria";
+import { CartaPromo } from "./carta/CartaPromo";
+import { CartaTestimonios } from "./carta/CartaTestimonios";
+import { CartaVisita } from "./carta/CartaVisita";
 import { MenuDelDia } from "./MenuDelDia";
 import { PlatosDestacados } from "./PlatosDestacados";
 import { BrandStory } from "./campanas/BrandStory";
@@ -136,6 +144,16 @@ const REGISTRO: Record<string, Bloque> = {
   "menu-del-dia": MenuDelDia as Bloque,
   "platos-destacados": PlatosDestacados as Bloque,
   "horarios-ubicacion": HorariosUbicacion as Bloque,
+
+  // --- la carta: tienda de comida con compra directa -----------------------
+  "carta-catalogo": CartaCatalogo as Bloque,
+  "carta-categorias": CartaCategorias as Bloque,
+  "carta-favoritos": CartaFavoritos as Bloque,
+  "carta-hero": CartaHero as Bloque,
+  "carta-historia": CartaHistoria as Bloque,
+  "carta-promo": CartaPromo as Bloque,
+  "carta-testimonios": CartaTestimonios as Bloque,
+  "carta-visita": CartaVisita as Bloque,
 
   // --- las campañas del Home: publicidad propia, no catalogo ------------------
   "hero-campana": HeroCampaign as Bloque,

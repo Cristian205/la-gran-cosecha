@@ -29,6 +29,7 @@ urlpatterns = [
     path("api/", include("apps.servicio_qr.urls")),
     path("api/", include("apps.preparacion.urls")),
     path("api/", include("apps.tiempo_real.urls")),
+    path("api/", include("apps.compra.urls")),
     path("api/contact/", include("apps.contact.urls")),
     path("api/content/", include("apps.content.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
