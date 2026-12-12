@@ -70,6 +70,7 @@ LOCAL_APPS = [
     "apps.servicio_qr",
     "apps.preparacion",
     "apps.tiempo_real",
+    "apps.compra",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -299,6 +300,11 @@ TASA_CONSULTA_CLIENTE = env("TASA_CONSULTA_CLIENTE", default="10/min")
 # siente no hereda el borrador del anterior).
 TASA_MESA_EDITAR = env("TASA_MESA_EDITAR", default="60/min")
 TASA_MESA_CONFIRMAR = env("TASA_MESA_CONFIRMAR", default="5/min")
+
+# La compra directa, por visitante: crear pedidos, y mirar tarifas o el
+# estado del pago (la confirmación pregunta seguido mientras el banco responde).
+TASA_COMPRA_CREAR = env("TASA_COMPRA_CREAR", default="12/min")
+TASA_COMPRA_LEER = env("TASA_COMPRA_LEER", default="60/min")
 MESA_MINUTOS_INACTIVIDAD = env.int("MESA_MINUTOS_INACTIVIDAD", default=180)
 
 # Tiempo real (apps.tiempo_real): el WebSocket del panel.

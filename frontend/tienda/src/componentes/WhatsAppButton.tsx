@@ -67,10 +67,13 @@ export function WhatsAppButton() {
       className={`whatsapp-flotante ${enFlujoDeCompra ? "oculto-en-movil" : ""} ${enFicha ? "discreto" : ""} ${
         pieALaVista ? "oculto" : ""
       }`}
-      href={whatsappHref(config.whatsapp_numero, "Hola, quiero ayuda para abastecer mi negocio.")}
+      href={whatsappHref(
+        config.whatsapp_numero,
+        config.compra_directa ? "Hola, tengo una pregunta sobre el menú." : "Hola, quiero ayuda para abastecer mi negocio."
+      )}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Hablar con un asesor por WhatsApp"
+      aria-label={config.compra_directa ? "Escribir por WhatsApp" : "Hablar con un asesor por WhatsApp"}
       aria-hidden={pieALaVista}
       tabIndex={pieALaVista ? -1 : undefined}
     >

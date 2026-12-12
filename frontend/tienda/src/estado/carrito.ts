@@ -2,13 +2,24 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ItemCarrito, ItemPersonalizado } from "@/lib/tipos";
 
+/**
+ * Qué línea es esta. Casi siempre, su presentación; un plato con opciones o
+ * con una nota trae su propia `clave` para no fundirse con el mismo plato
+ * pedido de otra forma.
+ */
+export function claveDeLinea(i: Pick<ItemCarrito, "clave" | "presentacionId">): string {
+  return i.clave ?? String(i.presentacionId);
+}
+
 interface CartState {
   items: ItemCarrito[];
   personalizados: ItemPersonalizado[];
   agregar: (item: ItemCarrito) => void;
   /** `minimo`: la cantidad mínima de esa presentación (por defecto 1). */
-  cambiarCantidad: (presentacionId: number, cantidad: number, minimo?: number) => void;
-  quitar: (presentacionId: number) => void;
+  cambiarCantidad: (linea: number | string, cantidad: number, minimo?: number) => void;
+  quitar: (linea: number | string) => void;
+  /** Pone al día los precios de las líneas, por clave, cuando el servidor dice otros. */
+  actualizarPrecios: (precios: Record<string, number>) => void;
   agregarPersonalizado: (item: ItemPersonalizado) => void;
   quitarPersonalizado: (id: string) => void;
   vaciar: () => void;
@@ -29,12 +40,12 @@ export const useCart = create<CartState>()(
       agregar: (item) =>
         set((state) => {
           const existente = state.items.find(
-            (i) => i.presentacionId === item.presentacionId
+            (i) => claveDeLinea(i) === claveDeLinea(item)
           );
           if (existente) {
             return {
               items: state.items.map((i) =>
-                i.presentacionId === item.presentacionId
+                claveDeLinea(i) === claveDeLinea(item)
                   ? { ...i, cantidad: i.cantidad + item.cantidad }
                   : i
               ),
@@ -43,18 +54,26 @@ export const useCart = create<CartState>()(
           return { items: [...state.items, item] };
         }),
 
-      cambiarCantidad: (presentacionId, cantidad, minimo = 1) =>
+      cambiarCantidad: (linea, cantidad, minimo = 1) =>
         set((state) => ({
           items: state.items.map((i) =>
-            i.presentacionId === presentacionId
+            claveDeLinea(i) === String(linea)
               ? { ...i, cantidad: Math.max(minimo, cantidad) }
               : i
           ),
         })),
 
-      quitar: (presentacionId) =>
+      quitar: (linea) =>
         set((state) => ({
-          items: state.items.filter((i) => i.presentacionId !== presentacionId),
+          items: state.items.filter((i) => claveDeLinea(i) !== String(linea)),
+        })),
+
+      actualizarPrecios: (precios) =>
+        set((state) => ({
+          items: state.items.map((i) => {
+            const nuevo = precios[claveDeLinea(i)];
+            return nuevo === undefined ? i : { ...i, precioUnitario: nuevo };
+          }),
         })),
 
       agregarPersonalizado: (item) =>

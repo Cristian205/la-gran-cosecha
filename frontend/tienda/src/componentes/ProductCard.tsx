@@ -4,6 +4,8 @@ import { Leaf } from "lucide-react";
 import Link from "next/link";
 import { memo, useState, type CSSProperties, type MouseEvent } from "react";
 import { claseDeVariante } from "@/bloques/Seccion";
+import { useSiteConfig } from "@/componentes/CapaCliente";
+import { TarjetaPlato } from "@/componentes/carta/TarjetaPlato";
 import { useTienda } from "@/estado/tienda";
 import { useSeleccionProducto } from "@/hooks/useSeleccionProducto";
 import type { Producto } from "@/lib/tipos";
@@ -253,4 +255,14 @@ function TarjetaProducto({
  * `producto` de siempre (las tandas se concatenan sin copiarlo), así que una
  * tarjeta ya pintada se salta el render.
  */
-export const ProductCard = memo(TarjetaProducto);
+const TarjetaCatalogo = memo(TarjetaProducto);
+
+/**
+ * En una tienda de compra directa la tarjeta es otra: precio en firme,
+ * descripción y opciones del plato en vez de unidades y variedades. Se decide
+ * aquí para que cualquier rejilla de la tienda saque la que le toca.
+ */
+export function ProductCard(props: Props) {
+  const { config } = useSiteConfig();
+  return config.compra_directa ? <TarjetaPlato producto={props.producto} /> : <TarjetaCatalogo {...props} />;
+}

@@ -20,6 +20,7 @@ import "./contacto.css";
 import "./legal.css";
 import "./arranque.css";
 import "./menus.css";
+import "./carta.css";
 import { PantallaArranque, SCRIPT_DECIDIR_ARRANQUE } from "@/componentes/PantallaArranque";
 
 /**
@@ -121,6 +122,10 @@ export default async function RootLayout({
     ? hojaDeTitulos((previa.tokens["--fuente-titulos"] ?? "").trim())
     : null;
 
+  // La pantalla de carga habla de frutas, verduras y domicilios a negocios: en
+  // una tienda de compra directa sería la de otro.
+  const conArranque = !config.compra_directa;
+
   return (
     // `suppressHydrationWarning`: el script de la pantalla de carga pone
     // `data-arranque` en <html> antes de hidratar (solo cubre esta etiqueta).
@@ -128,7 +133,7 @@ export default async function RootLayout({
       <head>
         {/* Antes que nada: si es la app instalada, la pantalla de carga se
             decide aquí, antes del primer pintado (ver PantallaArranque). */}
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_DECIDIR_ARRANQUE }} />
+        {conArranque && <script dangerouslySetInnerHTML={{ __html: SCRIPT_DECIDIR_ARRANQUE }} />}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/* Las fuentes NO bloquean el primer pintado: la hoja entra con
@@ -172,11 +177,14 @@ export default async function RootLayout({
         )}
       </head>
       <body
+        data-compra={config.compra_directa ? "directa" : undefined}
         data-tarjeta={
           previa?.tokens["--estilo-tarjeta"]?.trim() || estiloDeTarjeta(config)
         }
       >
-        <PantallaArranque nombre={config.nombre_empresa || "Tienda en línea"} logoUrl={config.logo_url} />
+        {conArranque && (
+          <PantallaArranque nombre={config.nombre_empresa || "Tienda en línea"} logoUrl={config.logo_url} />
+        )}
         <CapaCliente config={config} categorias={categorias}>
           {/*
             La cabecera y el pie salen de la composicion de `/_layout`, con sus

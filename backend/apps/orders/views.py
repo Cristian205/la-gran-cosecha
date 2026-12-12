@@ -67,7 +67,8 @@ class ProductosMasVendidosView(ExigeNegocioMixin, APIView):
                 .exclude(id__in=[p.id for p in resultado])
                 .select_related("categoria")
                 .prefetch_related("presentaciones__unidad_venta")
-                .order_by("orden", "nombre_producto")[:faltan]
+                # Lo que el negocio marcó como destacado va primero.
+                .order_by("-destacado", "orden", "nombre_producto")[:faltan]
             )
             resultado += list(relleno)
 

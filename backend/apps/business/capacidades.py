@@ -68,6 +68,16 @@ CAPACIDADES = {
         "defecto": True,
         "consumidor": "preparacion.reparto.crear_comandas: estado inicial de la comanda",
     },
+    "compra_directa": {
+        "nombre": "Vende al consumidor y cobra en el momento",
+        "descripcion": (
+            "La tienda muestra precios en firme, deja personalizar cada "
+            "producto, calcula el domicilio y cobra en línea o al recibir. "
+            "Apagado, el cliente arma un pedido que el negocio cotiza después."
+        ),
+        "defecto": False,
+        "consumidor": "compra.views y las tarjetas, el carrito y el checkout de la tienda",
+    },
 }
 
 CLAVES_DE_CAPACIDAD = frozenset(CAPACIDADES)

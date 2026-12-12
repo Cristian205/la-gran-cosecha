@@ -28,6 +28,7 @@ import { useEffect, useState } from "react";
 import { useSiteConfig } from "@/componentes/CapaCliente";
 import { ENLACES, enlaceActivo, tiendaConCuenta, type OpcionNavMovil } from "@/lib/navegacion";
 import { BottomNav } from "@/componentes/BottomNav";
+import { CabeceraCarta } from "@/componentes/carta/CabeceraCarta";
 import { useCart } from "@/estado/carrito";
 import { BusquedaGlobal } from "@/componentes/BusquedaGlobal";
 import { icono } from "@/bloques/iconos";
@@ -97,6 +98,24 @@ interface Props {
 const VARIANTES = ["clasica", "boutique", "comercio"] as const;
 
 /**
+ * El bloque «cabecera». `carta` es un componente aparte y no una clase más:
+ * no comparte marcado con las otras (menú plegable en vez de barra inferior).
+ */
+export function Navbar(props: Props = {}) {
+  if (props.variante !== "carta") return <NavbarTienda {...props} />;
+  return (
+    <CabeceraCarta
+      enlaces={
+        props.enlaces?.length ? props.enlaces : ENLACES.map((e) => ({ texto: e.label, href: e.to, exacto: e.fin }))
+      }
+      mostrar_buscador={props.mostrar_buscador ?? true}
+      boton_texto={props.boton_texto ?? ""}
+      boton_href={props.boton_href ?? ""}
+    />
+  );
+}
+
+/**
  * El filete bajo el nombre en «comercio»: dos trazos finos que se desvanecen
  * hacia afuera y, al centro, un ramito de dos hojas con un grano dorado.
  * Decorativo (`aria-hidden`); toma los colores de la paleta de la cabecera.
@@ -154,7 +173,7 @@ const ICONOS_AVISO_LINEA: Record<string, LucideIcon> = {
  * el buscador puesto—, asi que las tiendas que todavia no tienen composicion de
  * armazon no notan nada.
  */
-export function Navbar({
+function NavbarTienda({
   enlaces,
   mostrar_buscador = true,
   cta_texto = "Carrito",

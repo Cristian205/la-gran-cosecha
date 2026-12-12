@@ -14,6 +14,7 @@ interface Props {
   onNavegar?: () => void;
   atajoTeclado?: boolean;
   autoFocus?: boolean;
+  placeholder?: string;
 }
 
 interface PaginaBuscable {
@@ -92,7 +93,7 @@ function construirPaginas(config: SiteConfig): PaginaBuscable[] {
   return paginas;
 }
 
-export function BusquedaGlobal({ busqueda, onBuscar, onNavegar, atajoTeclado, autoFocus }: Props) {
+export function BusquedaGlobal({ busqueda, onBuscar, onNavegar, atajoTeclado, autoFocus, placeholder }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const { config } = useSiteConfig();
@@ -207,7 +208,8 @@ export function BusquedaGlobal({ busqueda, onBuscar, onNavegar, atajoTeclado, au
         <input
           ref={inputRef}
           type="search"
-          placeholder="Buscar productos, categorías, páginas..."
+          placeholder={placeholder ?? "Buscar productos, categorías, páginas..."}
+          aria-label={placeholder ?? "Buscar en la tienda"}
           value={busqueda}
           onChange={(e) => {
             onBuscar(e.target.value);

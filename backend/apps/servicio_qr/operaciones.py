@@ -26,6 +26,7 @@ from django.db.models import F, Max, Q
 from django.utils import timezone
 
 from apps.business.aplicar import modulos_activos
+from apps.catalog import opciones as opciones_de_producto
 from apps.catalog.models import Opcion
 from apps.menus import vigencia
 from apps.menus.models import ItemMenu
@@ -260,50 +261,13 @@ def _item_pedible(item: ItemMenu, recurso, ahora=None):
 
 
 def _opciones_validas(item: ItemMenu, ids) -> list:
-    """
-    Las opciones elegidas, comprobadas contra los grupos del plato: que sean
-    suyas, que estén activas y que cada grupo tenga entre su mínimo y su
-    máximo. Devuelve los objetos `Opcion` en el orden de los grupos.
-    """
-    if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
-        raise ErrorMesa("Las opciones no son válidas.", "OPCIONES_INVALIDAS", 400)
-    if len(set(ids)) != len(ids):
-        raise ErrorMesa("Elegiste la misma opción dos veces.", "OPCIONES_INVALIDAS", 400)
-
-    enlaces = [
-        e
-        for e in item.presentacion.producto.grupos_opciones.select_related("grupo").order_by("orden")
-        if e.grupo.activo
-    ]
-    grupos = {e.grupo_id: e.grupo for e in enlaces}
-    opciones = {
-        o.pk: o
-        for o in Opcion.objects.filter(pk__in=ids, grupo_id__in=grupos, activo=True).select_related("grupo")
-    }
-    if len(opciones) != len(ids):
+    """Los objetos `Opcion` elegidos, ya comprobados (ver `catalog.opciones.validar`)."""
+    try:
+        return opciones_de_producto.validar(item.presentacion.producto, ids)
+    except opciones_de_producto.OpcionInvalida as error:
         raise ErrorMesa(
-            "Una de las opciones ya no está disponible. Revisa el plato.",
-            "OPCIONES_INVALIDAS",
-            item=item.pk,
-        )
-
-    por_grupo = Counter(o.grupo_id for o in opciones.values())
-    for grupo in grupos.values():
-        elegidas = por_grupo.get(grupo.pk, 0)
-        if elegidas < grupo.minimo:
-            raise ErrorMesa(
-                f"Elige {grupo.nombre.lower()}.", "OPCIONES_INVALIDAS", 400, item=item.pk
-            )
-        if elegidas > grupo.maximo:
-            raise ErrorMesa(
-                f"En {grupo.nombre.lower()} puedes elegir hasta {grupo.maximo}.",
-                "OPCIONES_INVALIDAS",
-                400,
-                item=item.pk,
-            )
-
-    orden_grupo = {g: i for i, g in enumerate(grupos)}
-    return sorted(opciones.values(), key=lambda o: (orden_grupo[o.grupo_id], o.orden, o.pk))
+            str(error), "OPCIONES_INVALIDAS", 409 if error.retirada else 400, item=item.pk
+        ) from error
 
 
 def precio_de_linea(item: ItemMenu, opciones) -> Decimal:

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AvisoPrecios } from "@/componentes/AvisoPrecios";
 import { ProductCard } from "@/componentes/ProductCard";
+import { FichaPlato } from "@/componentes/carta/DetallePlato";
 import { FichaCompra } from "@/componentes/tienda/FichaCompra";
 import { Migas } from "@/componentes/tienda/Migas";
 import { pedirAlBackend } from "@/lib/api";
@@ -146,9 +147,12 @@ export default async function ProductoPage({ params }: Props) {
         ]}
       />
 
-      {/* "Esto es lo que estás comprando": la galería a un lado y, al otro,
+      {config?.compra_directa ? (
+        <FichaPlato producto={producto} />
+      ) : (
+      /* "Esto es lo que estás comprando": la galería a un lado y, al otro,
           lo que hay que decidir — variedad, unidad con su precio, cantidad —.
-          Comparten la selección: elegir la presentación cambia la foto. */}
+          Comparten la selección: elegir la presentación cambia la foto. */
       <FichaCompra
         producto={producto}
         cabecera={
@@ -177,12 +181,13 @@ export default async function ProductoPage({ params }: Props) {
           </div>
         }
       />
+      )}
 
       {/* Todas las presentaciones de un vistazo, en HTML plano: el selector de
           arriba enseña una a la vez, y esta tabla es lo que distingue de
           verdad la ficha del mango de la del lulo para quien la lee y para
           Google. Solo con más de una: con una, ya está todo arriba. */}
-      {presentaciones.length > 1 && (
+      {presentaciones.length > 1 && !config?.compra_directa && (
         <section className="ficha-presentaciones" aria-labelledby="presentaciones-titulo">
           <h2 id="presentaciones-titulo">Presentaciones y precios de {producto.nombre_producto.toLowerCase()}</h2>
           <div className="ficha-presentaciones-marco">

@@ -76,6 +76,12 @@ export const RESUELVE_EN_SERVIDOR: Record<string, string> = {
   // 404 y el bloque recibe `null`, que es «no pintes nada».
   "menu-del-dia": "/menus/publico/hoy/",
   "platos-destacados": "/catalog/products/?destacado=true&page_size=12",
+  // La carta, con el mismo criterio: lo que se vende y quién lo recomienda
+  // tiene que estar en el HTML.
+  "carta-catalogo": `/catalog/products/?page_size=24&ordering=${ORDEN_RECOMENDADOS}`,
+  "carta-categorias": "/catalog/categories/",
+  "carta-favoritos": "/orders/productos-mas-vendidos/",
+  "carta-testimonios": "/content/testimonials/",
 };
 
 /**

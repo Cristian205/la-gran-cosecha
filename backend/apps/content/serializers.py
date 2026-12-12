@@ -38,6 +38,16 @@ class SiteConfigSerializer(serializers.ModelSerializer):
 
         return puede(obj.tenant, "acepta_pedidos_online")
 
+    #: Si la tienda vende en firme y cobra en el momento. Elige qué tarjeta,
+    #: detalle, carrito y checkout monta. Informativo como el de arriba: quien
+    #: decide si se puede comprar así es `compra.views`.
+    compra_directa = serializers.SerializerMethodField()
+
+    def get_compra_directa(self, obj) -> bool:
+        from apps.business.consulta import puede  # noqa: PLC0415
+
+        return puede(obj.tenant, "compra_directa")
+
     class Meta:
         model = StoreSettings
         fields = [
@@ -46,6 +56,7 @@ class SiteConfigSerializer(serializers.ModelSerializer):
             "tokens",
             "variables_tema",
             "acepta_pedidos_online",
+            "compra_directa",
             "nombre_empresa",
             "color_primario",
             "color_primario_texto",
