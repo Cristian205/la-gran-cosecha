@@ -5,8 +5,9 @@ import { useSiteConfig } from "@/componentes/CapaCliente";
 import { agruparPresentaciones } from "@/componentes/PresentationSelector";
 import { useCart } from "@/estado/carrito";
 import { useAgregarAlCarrito } from "@/hooks/useAgregarAlCarrito";
+import { cantidadConUnidad, partesPresentacion } from "@/lib/cantidadHumana";
 import type { Producto } from "@/lib/tipos";
-import { ajustarARegla, ajustarCantidad, cantidadInicial, esFraccionaria, reglaCantidad } from "@/lib/utiles";
+import { ajustarARegla, ajustarCantidad, cantidadInicial, reglaCantidad } from "@/lib/utiles";
 
 /**
  * Todo lo que hace falta para comprar UN producto: qué variante y qué unidad
@@ -22,7 +23,7 @@ import { ajustarARegla, ajustarCantidad, cantidadInicial, esFraccionaria, reglaC
  *
  * Mientras la presentación elegida NO está en el pedido, la cantidad es un
  * borrador local y "Agregar" lo manda al carrito. Empieza en 1 —lo que se
- * pide casi siempre— aunque el producto admita medias: bajar a ½ es un clic.
+ * pide casi siempre— aunque el producto admita medias: bajar a media es un clic.
  * En cuanto está dentro, el mismo control edita directamente esa línea del
  * carrito. Así el número que el cliente ve junto al producto nunca contradice
  * lo que va a pedir — no hay "tengo 3 en el pedido pero la tarjeta dice 1".
@@ -63,6 +64,22 @@ export function useSeleccionProducto(producto: Producto, unidadPreferida: number
 
   const enCarrito = useCart((s) =>
     presentacion ? s.items.find((i) => i.presentacionId === presentacion.id) : undefined
+  );
+
+  /**
+   * Lo que ya hay en el pedido de este producto en OTRAS presentaciones ("2
+   * libras", "1 bulto y 3 libras"). Un texto y no las líneas: así la tarjeta
+   * solo se repinta cuando cambia lo suyo, no con cada cambio del carrito.
+   */
+  const otrasEnPedido = useCart((s) =>
+    s.items
+      .filter((i) => i.productoId === producto.id && i.presentacionId !== presentacion?.id)
+      .map((i) => {
+        const { variante, unidad } = partesPresentacion(i.presentacionNombre);
+        const otraVariedad = variante && variante !== presentacion?.nombre_presentacion;
+        return cantidadConUnidad(i.cantidad, unidad) + (otraVariedad ? ` de ${variante}` : "");
+      })
+      .join(" y ")
   );
 
   const precioUnitario = presentacion ? parseFloat(presentacion.precio_unitario) : 0;
@@ -167,10 +184,9 @@ export function useSeleccionProducto(producto: Producto, unidadPreferida: number
     puedePedir,
     paso,
     minimo,
-    /** La regla admite fracciones: la cantidad se escribe "1 1/2". */
-    fraccionaria: producto.permite_fraccion || esFraccionaria(regla),
     cantidad,
     enCarrito,
+    otrasEnPedido,
     enElMinimo,
     fijarCantidad,
     subir,

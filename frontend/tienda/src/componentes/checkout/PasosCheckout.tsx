@@ -2,13 +2,12 @@
 
 import { Check } from "lucide-react";
 
-export type Paso = "identificacion" | "datos" | "pedido" | "confirmar";
+export type Paso = "datos" | "entrega" | "confirmar";
 
 export const NOMBRE_PASO: Record<Paso, string> = {
-  identificacion: "Identificación",
   datos: "Tus datos",
-  pedido: "Tu pedido",
-  confirmar: "Confirmar",
+  entrega: "Entrega",
+  confirmar: "Confirmación",
 };
 
 interface Props {

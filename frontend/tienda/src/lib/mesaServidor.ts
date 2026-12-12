@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { baseDeLaApi, cabecerasDelNegocio } from "./api";
 import { negocioDeLaPeticion } from "./negocio";
+import { conNombresLegibles } from "./nombres";
 
 /**
  * El pedido en la mesa, del lado del SERVIDOR de la tienda.
@@ -75,5 +76,5 @@ export async function pedirALaMesa(
     await guardarClave(datos.clave);
     delete datos.clave;
   }
-  return { estado: respuesta.status, datos };
+  return { estado: respuesta.status, datos: conNombresLegibles(datos) };
 }

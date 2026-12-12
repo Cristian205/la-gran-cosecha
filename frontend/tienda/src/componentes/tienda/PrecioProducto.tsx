@@ -44,7 +44,7 @@ export function PrecioProducto({ valor, unidad, desde = false, tamano = "normal"
         ) : (
           "aprox."
         )}
-        {unidad ? ` / ${unidad}` : ""}
+        {unidad && <span className="precio-meta-unidad"> / {unidad}</span>}
       </span>
     </p>
   );

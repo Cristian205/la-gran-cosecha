@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { obtenerOfertas } from "@/lib/datos";
 import { useAgregarAlCarrito } from "@/hooks/useAgregarAlCarrito";
 import type { OfertaProducto } from "@/lib/tipos";
+import { cantidadDelControl } from "@/lib/cantidadHumana";
 import {
   ajustarCantidad,
   colorCategoria,
-  formatoCantidad,
   formatoPrecio,
   cantidadInicial,
   reglaCantidad,
@@ -112,7 +112,9 @@ function TarjetaOferta({ oferta }: { oferta: OfertaProducto }) {
               <Minus size={14} />
             </button>
             {oferta.producto_permite_fraccion ? (
-              <span className="pc-cantidad-valor">{formatoCantidad(cantidad, true)}</span>
+              <span className="pc-cantidad-valor">
+                {cantidadDelControl(cantidad, oferta.presentacion_detalle.unidad_venta_nombre)}
+              </span>
             ) : (
               <input
                 type="number"

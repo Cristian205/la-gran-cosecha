@@ -21,6 +21,7 @@ import "./legal.css";
 import "./arranque.css";
 import "./menus.css";
 import "./carta.css";
+import "./compra.css";
 import { PantallaArranque, SCRIPT_DECIDIR_ARRANQUE } from "@/componentes/PantallaArranque";
 
 /**

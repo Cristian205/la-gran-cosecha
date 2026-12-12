@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, LayoutGrid, Package } from "lucide-react";
+import { ArrowRight, History, LayoutGrid, Package } from "lucide-react";
+import { useSiteConfig } from "@/componentes/CapaCliente";
 import { SearchBar } from "@/componentes/tienda/SearchBar";
 import { useCatalogoContexto } from "@/contextos/CatalogoContexto";
+import { tiendaConCuenta } from "@/lib/navegacion";
 import { claseDeVariante } from "./Seccion";
 
 /**
@@ -71,6 +73,11 @@ export function CatalogHero({
 }: Props) {
   const catalogo = useCatalogoContexto();
 
+  const { config } = useSiteConfig();
+  // Quien ya compró viene a repetir: sus pedidos, a un toque desde arriba.
+  // Solo donde hay algo que consultar (la tienda identifica a sus clientes).
+  const conPedidos = Boolean(catalogo) && !config.compra_directa && tiendaConCuenta(config.identificacion_clientes);
+
   if (!titulo && !titulo_resaltado) return null;
 
   const clase = claseDeVariante(variante, VARIANTES, "catalogo-hero", "compacto");
@@ -118,7 +125,7 @@ export function CatalogHero({
             <SearchBar etiqueta={buscador_etiqueta} placeholder={buscador_placeholder} populares={mostrar_populares} />
           )}
 
-          {(estadisticas.length > 0 || cta_texto) && (
+          {(estadisticas.length > 0 || cta_texto || conPedidos) && (
             <div className="shero-pie">
               {estadisticas.length > 0 && (
                 <p className="shero-stats">
@@ -129,6 +136,11 @@ export function CatalogHero({
                     </span>
                   ))}
                 </p>
+              )}
+              {conPedidos && (
+                <Link className="shero-pedidos" href="/tienda/mis-pedidos">
+                  <History size={16} aria-hidden="true" /> Mis pedidos
+                </Link>
               )}
               {cta_texto && (
                 <Link className="shero-cta" href={cta_href || "#catalogo"}>

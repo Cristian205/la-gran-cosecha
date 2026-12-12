@@ -9,6 +9,7 @@
  */
 import type { ItemCarrito } from "./tipos";
 import { claveDeLinea } from "@/estado/carrito";
+import { conNombresLegibles } from "@/lib/nombres";
 
 export interface ZonaEntrega {
   codigo: string;
@@ -107,7 +108,7 @@ async function llamar<T>(ruta: string, cuerpo?: unknown): Promise<T> {
       datos.precios ?? {}
     );
   }
-  return datos as T;
+  return conNombresLegibles(datos as T);
 }
 
 // POST también para leer: las GET del puente se guardan 60 s en la CDN, y ni

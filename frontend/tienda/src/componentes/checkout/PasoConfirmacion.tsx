@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, ClipboardList, IdCard, MapPin, MessageSquareText, Phone, UserRound } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, ClipboardList, CreditCard, IdCard, MapPin, MessageSquareText, Phone, UserRound } from "lucide-react";
 import { AvisoPrecios } from "@/componentes/AvisoPrecios";
 import { useCart } from "@/estado/carrito";
-import { partesPresentacion } from "@/lib/cantidadHumana";
-import { formatoCantidad, formatoPrecio } from "@/lib/utiles";
+import { cantidadConUnidad, partesPresentacion } from "@/lib/cantidadHumana";
+import { formatoPrecio } from "@/lib/utiles";
 import type { Paso } from "./PasosCheckout";
-import { textoReferencias, textoUnidades } from "./PasoRevision";
+import { textoReferencias } from "./PasoRevision";
 
-/** Cuántas líneas del pedido se listan en el resumen final antes de "y N más". */
-const LINEAS_EN_RESUMEN = 6;
+/** Hasta cuántas líneas se listan de entrada; con más, el resto a un toque. */
+const LINEAS_EN_RESUMEN = 12;
 
 export interface ResumenCliente {
   nombre: string;
@@ -23,10 +24,14 @@ export interface ResumenCliente {
   solicitud?: string;
 }
 
+/** Las casillas sin las que no se puede enviar. Su `id` es `chk-<nombre>`. */
+export type Consentimiento = "acuerdo" | "autorizacion";
+
 interface Props {
   cliente: ResumenCliente;
   observaciones: string;
-  onObservaciones: (texto: string) => void;
+  /** Presentaciones que ya no se pueden pedir: se marcan en la lista. */
+  noDisponibles: Set<number>;
   /** Qué consentimientos faltan por dar, según quién es (ver CheckoutPage). */
   pideAcuerdo: boolean;
   pideAutorizacion: boolean;
@@ -39,78 +44,87 @@ interface Props {
   onAceptaWhatsapp: (v: boolean) => void;
   /** Recordatorio "solo te lo preguntamos esta vez" (modo cédula). */
   unaSolaVez: boolean;
+  /** La casilla obligatoria que faltó al intentar enviar. */
+  falta: Consentimiento | null;
   onEditar: (paso: Paso) => void;
-  /** El paso donde se corrigen los datos del cliente. */
-  pasoDatos: Paso;
+  /** Abre el editor de cantidades (`PasoRevision`). */
+  onEditarPedido: () => void;
 }
 
 /**
- * Paso 4: todo lo que se va a enviar, de un vistazo, con un "Editar" en cada
- * bloque que lleva a su paso. Aquí se dan los consentimientos —justo antes
- * de enviar, que es cuando tienen sentido— y se escriben las observaciones.
+ * Paso 3: todo lo que se va a enviar —quién, dónde, qué, cuánto y cómo se
+ * paga—, con un botón para corregir en cada bloque. Aquí se dan los
+ * consentimientos: justo antes de enviar, que es cuando tienen sentido.
  */
 export function PasoConfirmacion(props: Props) {
-  const { cliente, observaciones, onObservaciones, onEditar, pasoDatos } = props;
+  const { cliente, observaciones, noDisponibles, onEditar, onEditarPedido } = props;
+  const [todas, setTodas] = useState(false);
   const { items, personalizados, totalPrecio } = useCart();
   const referencias = items.length + personalizados.length;
-  const unidades =
-    items.reduce((s, i) => s + i.cantidad, 0) + personalizados.reduce((s, p) => s + p.cantidad, 0);
-  const primeras = items.slice(0, LINEAS_EN_RESUMEN);
-  const ocultas = referencias - primeras.length;
+  const visibles = todas ? items : items.slice(0, LINEAS_EN_RESUMEN);
+  const ocultas = items.length - visibles.length;
 
   return (
     <section className="chk-seccion" aria-labelledby="chk-confirmar-titulo">
       <h2 className="chk-titulo" id="chk-confirmar-titulo" tabIndex={-1}>
-        <CheckCircle2 size={20} aria-hidden="true" /> Revisa y envía tu pedido
+        <CheckCircle2 size={20} aria-hidden="true" /> Confirma tu pedido
       </h2>
-      <p className="chk-texto">Comprueba que todo esté bien. Puedes corregir cualquier bloque antes de enviar.</p>
+      <p className="chk-texto">Comprueba que todo esté bien antes de enviarlo.</p>
 
-      <div className="chk-bloque">
-        <div className="chk-bloque-cab">
-          <h3>Quién pide</h3>
-          <button type="button" className="ident-cambiar" onClick={() => onEditar(pasoDatos)}>
-            Editar
-          </button>
+      <div className="chk-dupla">
+        <div className="chk-bloque">
+          <div className="chk-bloque-cab">
+            <h3>Quién pide</h3>
+            <button type="button" className="ident-cambiar" onClick={() => onEditar("datos")} aria-label="Cambiar quién pide">
+              Cambiar
+            </button>
+          </div>
+          <ul className="chk-datos">
+            <li>
+              <UserRound size={15} aria-hidden="true" /> {cliente.nombre}
+            </li>
+            {cliente.documento && (
+              <li>
+                <IdCard size={15} aria-hidden="true" /> Cédula {cliente.documento}
+              </li>
+            )}
+            {cliente.telefono && (
+              <li>
+                <Phone size={15} aria-hidden="true" /> {cliente.telefono}
+              </li>
+            )}
+          </ul>
+          {cliente.solicitud && (
+            <p className="chk-solicitud">
+              <MessageSquareText size={15} aria-hidden="true" />
+              <span>
+                Pediste actualizar tus datos: «{cliente.solicitud}». El negocio lo verificará contigo.
+              </span>
+            </p>
+          )}
         </div>
-        <ul className="chk-datos">
-          <li>
-            <UserRound size={15} aria-hidden="true" /> {cliente.nombre}
-          </li>
-          {cliente.documento && (
-            <li>
-              <IdCard size={15} aria-hidden="true" /> Cédula {cliente.documento}
-            </li>
-          )}
-          {cliente.telefono && (
-            <li>
-              <Phone size={15} aria-hidden="true" /> {cliente.telefono}
-            </li>
-          )}
-        </ul>
-        {cliente.solicitud && (
-          <p className="chk-solicitud">
-            <MessageSquareText size={15} aria-hidden="true" />
+
+        <div className="chk-bloque">
+          <div className="chk-bloque-cab">
+            <h3>Dónde entregamos</h3>
+            <button type="button" className="ident-cambiar" onClick={() => onEditar("entrega")} aria-label="Cambiar la entrega">
+              Cambiar
+            </button>
+          </div>
+          <p className="chk-direccion">
+            <MapPin size={15} aria-hidden="true" />
             <span>
-              Pediste actualizar tus datos: «{cliente.solicitud}». El negocio lo verificará contigo.
+              {cliente.direccionEntrega || cliente.direccion}
+              {cliente.direccionEntrega && <small> Solo para este pedido</small>}
             </span>
           </p>
-        )}
-      </div>
-
-      <div className="chk-bloque">
-        <div className="chk-bloque-cab">
-          <h3>Dónde entregamos</h3>
-          <button type="button" className="ident-cambiar" onClick={() => onEditar(pasoDatos)}>
-            Editar
-          </button>
+          {observaciones.trim() && (
+            <p className="chk-observacion">
+              <MessageSquareText size={15} aria-hidden="true" />
+              <span>{observaciones.trim()}</span>
+            </p>
+          )}
         </div>
-        <p className="chk-direccion">
-          <MapPin size={15} aria-hidden="true" />
-          <span>
-            {cliente.direccionEntrega || cliente.direccion}
-            {cliente.direccionEntrega && <small> Solo para este pedido</small>}
-          </span>
-        </p>
       </div>
 
       <div className="chk-bloque">
@@ -118,32 +132,43 @@ export function PasoConfirmacion(props: Props) {
           <h3>
             <ClipboardList size={16} aria-hidden="true" /> Tu pedido
           </h3>
-          <button type="button" className="ident-cambiar" onClick={() => onEditar("pedido")}>
-            Editar
+          <button type="button" className="ident-cambiar" onClick={onEditarPedido} aria-label="Modificar productos y cantidades">
+            Modificar
           </button>
         </div>
-        <p className="chk-contadores">
-          <span>{textoReferencias(referencias)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{textoUnidades(unidades)}</span>
-        </p>
+        <p className="chk-contadores">{textoReferencias(referencias)}</p>
         <ul className="chk-resumen-lineas">
-          {primeras.map((i) => {
+          {visibles.map((i) => {
             const { variante, unidad } = partesPresentacion(i.presentacionNombre);
+            const fuera = noDisponibles.has(i.presentacionId);
             return (
-              <li key={i.presentacionId}>
+              <li key={i.presentacionId} className={fuera ? "is-agotada" : ""}>
                 <span>
-                  <b>{i.productoNombre}</b> {formatoCantidad(i.cantidad, i.permiteFraccion)} ×{" "}
-                  {[variante, unidad].filter(Boolean).join(" · ")}
+                  <b>
+                    {i.productoNombre} {variante}
+                  </b>
+                  <small>
+                    {cantidadConUnidad(i.cantidad, unidad)} × {formatoPrecio(i.precioUnitario)}
+                  </small>
                 </span>
-                <span>{formatoPrecio(i.precioUnitario * i.cantidad)}</span>
+                <span>{fuera ? "No disponible" : formatoPrecio(i.precioUnitario * i.cantidad)}</span>
               </li>
             );
           })}
+          {ocultas === 0 &&
+            personalizados.map((p) => (
+              <li key={p.id}>
+                <span>
+                  <b>{p.nombre}</b>
+                  <small>{cantidadConUnidad(p.cantidad, p.unidadNombre || "unidad")} · fuera de catálogo</small>
+                </span>
+                <span>Por cotizar</span>
+              </li>
+            ))}
         </ul>
         {ocultas > 0 && (
-          <button type="button" className="chk-ver-mas" onClick={() => onEditar("pedido")}>
-            y {ocultas} {ocultas === 1 ? "producto más" : "productos más"} — ver todo el pedido
+          <button type="button" className="chk-ver-mas" onClick={() => setTodas(true)}>
+            Ver los {referencias} productos
           </button>
         )}
         <div className="resumen-total">
@@ -153,15 +178,19 @@ export function PasoConfirmacion(props: Props) {
         <AvisoPrecios compacto />
       </div>
 
-      <div className="campo">
-        <label htmlFor="chk-observaciones">Observaciones</label>
-        <textarea
-          id="chk-observaciones"
-          rows={3}
-          value={observaciones}
-          onChange={(e) => onObservaciones(e.target.value)}
-          placeholder="¿Algo que debamos saber? Horario de entrega, cómo encontrarte…"
-        />
+      <div className="chk-bloque">
+        <div className="chk-bloque-cab">
+          <h3>
+            <CreditCard size={16} aria-hidden="true" /> Pago
+          </h3>
+        </div>
+        {/* Aquí no se elige ni se cobra nada: el total es una estimación. */}
+        <p className="chk-pago">
+          Al enviar el pedido <b>no se te cobra nada</b>. Primero confirmamos contigo el valor final.{" "}
+          <Link href="/medios-de-pago" target="_blank" rel="noopener">
+            Ver medios de pago
+          </Link>
+        </p>
       </div>
 
       <Consentimientos {...props} />
@@ -180,44 +209,61 @@ function Consentimientos({
   aceptaWhatsapp,
   onAceptaWhatsapp,
   unaSolaVez,
+  falta,
 }: Props) {
   return (
-    <>
+    <div className="chk-acuerdos">
       {pideAcuerdo && (
-        <label className="checkout-acuerdo">
-          <input type="checkbox" checked={acepta} onChange={(e) => onAcepta(e.target.checked)} />
-          <span>
-            Confirmo que comprendo que los precios son estimados y estoy de acuerdo con que se
-            ajusten según la cotización del día de la cosecha al procesarse en el sistema.
-            {unaSolaVez && " Solo te lo preguntamos esta vez."}
-          </span>
-        </label>
+        <div>
+          <label className="checkout-acuerdo">
+            <input id="chk-acuerdo" type="checkbox" aria-invalid={falta === "acuerdo"} checked={acepta} onChange={(e) => onAcepta(e.target.checked)} />
+            <span>
+              Confirmo que comprendo que los precios son estimados y estoy de acuerdo con que se
+              ajusten según la cotización del día de la cosecha al procesarse en el sistema.
+              {unaSolaVez && " Solo te lo preguntamos esta vez."}
+            </span>
+          </label>
+          {falta === "acuerdo" && (
+            <p className="chk-falta" role="alert">
+              Marca esta casilla para poder enviar tu pedido.
+            </p>
+          )}
+        </div>
       )}
       {preguntaWhatsapp && (
-        <label className="checkout-acuerdo checkout-acuerdo--opcional">
-          <input type="checkbox" checked={aceptaWhatsapp} onChange={(e) => onAceptaWhatsapp(e.target.checked)} />
-          <span>
-            Quiero recibir por WhatsApp la confirmación y el estado de mi pedido. Puedes dejar de
-            recibirlos cuando quieras respondiendo «BAJA».
-          </span>
-        </label>
+        <div>
+          <label className="checkout-acuerdo checkout-acuerdo--opcional">
+            <input type="checkbox" checked={aceptaWhatsapp} onChange={(e) => onAceptaWhatsapp(e.target.checked)} />
+            <span>
+              Quiero recibir por WhatsApp la confirmación y el estado de mi pedido. Puedes dejar de
+              recibirlos cuando quieras respondiendo «BAJA».
+            </span>
+          </label>
+        </div>
       )}
       {pideAutorizacion && (
-        <label className="checkout-acuerdo">
-          <input type="checkbox" checked={autorizaDatos} onChange={(e) => onAutorizaDatos(e.target.checked)} />
-          <span>
-            Autorizo el tratamiento de mis datos personales para gestionar mi pedido, según la{" "}
-            <Link href="/politica-tratamiento-datos" target="_blank" rel="noopener">
-              Política de Tratamiento de Datos
-            </Link>{" "}
-            y los{" "}
-            <Link href="/terminos-y-condiciones" target="_blank" rel="noopener">
-              Términos y Condiciones
-            </Link>
-            .
-          </span>
-        </label>
+        <div>
+          <label className="checkout-acuerdo">
+            <input id="chk-autorizacion" type="checkbox" aria-invalid={falta === "autorizacion"} checked={autorizaDatos} onChange={(e) => onAutorizaDatos(e.target.checked)} />
+            <span>
+              Autorizo el tratamiento de mis datos personales para gestionar mi pedido, según la{" "}
+              <Link href="/politica-tratamiento-datos" target="_blank" rel="noopener">
+                Política de Tratamiento de Datos
+              </Link>{" "}
+              y los{" "}
+              <Link href="/terminos-y-condiciones" target="_blank" rel="noopener">
+                Términos y Condiciones
+              </Link>
+              .
+            </span>
+          </label>
+          {falta === "autorizacion" && (
+            <p className="chk-falta" role="alert">
+              Marca esta casilla: sin tu autorización no podemos registrar el pedido.
+            </p>
+          )}
+        </div>
       )}
-    </>
+    </div>
   );
 }

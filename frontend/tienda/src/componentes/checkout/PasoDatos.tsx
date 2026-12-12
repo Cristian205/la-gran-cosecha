@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, IdCard, MapPin, PencilLine, Phone, ShieldCheck, UserRound } from "lucide-react";
+import { IdCard, PencilLine, Phone, ShieldCheck, UserRound } from "lucide-react";
+import type { Actualizacion, DatosNuevos } from "@/estado/checkout";
 import type { ClienteConsultado } from "@/lib/tipos";
 import { cedulaOculta } from "./PasoIdentificacion";
 
@@ -17,21 +18,6 @@ export const CODIGOS_PAIS = [
   { valor: "+58", etiqueta: "🇻🇪 +58" },
 ];
 
-export interface DatosNuevos {
-  nombre: string;
-  /** Nombre del negocio por el que pide. */
-  negocio: string;
-  codigoPais: string;
-  telefono: string;
-  direccion: string;
-}
-
-/** Lo que un cliente conocido pide cambiar. Ver la nota de `FichaCliente`. */
-export interface Actualizacion {
-  direccionEntrega: string;
-  solicitud: string;
-}
-
 interface Props {
   porCedula: boolean;
   cedula: string;
@@ -44,15 +30,15 @@ interface Props {
   errores: Partial<Record<keyof DatosNuevos, string>>;
   actualizacion: Actualizacion;
   onActualizacion: (a: Actualizacion) => void;
-  onConfirmar: () => void;
   onCambiarCedula: () => void;
 }
 
 /**
- * Paso 2: los datos de quien pide.
+ * Paso 1: los datos de quien pide. A dónde va el pedido se pregunta después,
+ * en «Entrega».
  *
  *   - Cliente conocido (cédula con datos completos): una ficha para
- *     reconocerse y confirmar. No se avanza sin pulsar una de las dos.
+ *     reconocerse; si está bien, «Continuar» y ya.
  *   - Cliente nuevo, o con datos a medias: el registro, una sola vez.
  *   - Tienda que identifica por nombre: el mismo formulario.
  */
@@ -78,7 +64,7 @@ export function PasoDatos(props: Props) {
  * el servidor no deja que quien escribe una cédula cambie el teléfono o la
  * dirección de esa persona (`_cliente_por_cedula`). Lo que sí se puede:
  *   - Otra dirección de entrega PARA ESTE PEDIDO (`direccion_entrega`), que
- *     el pedido guarda aparte sin tocar la del cliente.
+ *     el pedido guarda aparte sin tocar la del cliente (ver `PasoEntrega`).
  *   - Pedir el cambio del teléfono o el nombre: viaja en las observaciones
  *     del pedido y el negocio lo verifica con el cliente antes de cambiarlo
  *     desde el panel.
@@ -94,29 +80,16 @@ function FichaCliente({
   consulta,
   actualizacion,
   onActualizacion,
-  onConfirmar,
   onCambiarCedula,
 }: Props & { consulta: ClienteConsultado }) {
-  const [actualizando, setActualizando] = useState(
-    Boolean(actualizacion.direccionEntrega || actualizacion.solicitud)
-  );
-  const [error, setError] = useState<string | null>(null);
-
-  function guardarCambios() {
-    if (!actualizacion.direccionEntrega.trim() && !actualizacion.solicitud.trim()) {
-      setError("Escribe la nueva dirección de entrega o qué dato necesitas cambiar.");
-      return;
-    }
-    setError(null);
-    onConfirmar();
-  }
+  const [actualizando, setActualizando] = useState(Boolean(actualizacion.solicitud));
 
   return (
     <>
       <h2 className="chk-titulo" id="chk-datos-titulo" tabIndex={-1}>
         <UserRound size={20} aria-hidden="true" /> Hola, {consulta.nombre}
       </h2>
-      <p className="chk-texto">Encontramos tus datos. Confirma que son los tuyos para seguir.</p>
+      <p className="chk-texto">Encontramos tus datos. Si son los tuyos, continúa.</p>
 
       <dl className="chk-ficha">
         <div>
@@ -137,83 +110,43 @@ function FichaCliente({
           </dt>
           <dd>{consulta.telefono || "Sin registrar"}</dd>
         </div>
-        <div>
-          <dt>
-            <MapPin size={15} aria-hidden="true" /> Dirección de entrega
-          </dt>
-          <dd>
-            {actualizacion.direccionEntrega.trim() ? (
-              <>
-                <s className="chk-tachado">{consulta.direccion}</s> {actualizacion.direccionEntrega}
-              </>
-            ) : (
-              consulta.direccion || "Sin registrar"
-            )}
-          </dd>
-        </div>
       </dl>
       <p className="chk-nota">
         <ShieldCheck size={14} aria-hidden="true" /> Por tu seguridad, tus datos se muestran
         parcialmente ocultos.
       </p>
 
-      {!actualizando ? (
-        <div className="chk-ficha-acciones">
-          <button type="button" className="btn btn-verde" onClick={onConfirmar}>
-            <Check size={17} aria-hidden="true" /> Sí, estos son mis datos
-          </button>
-          <button type="button" className="btn btn-outline" onClick={() => setActualizando(true)}>
-            <PencilLine size={16} aria-hidden="true" /> Necesito actualizar mis datos
-          </button>
-        </div>
-      ) : (
-        <div className="chk-actualizar">
-          <div className="campo">
-            <label htmlFor="chk-dir-entrega">Entregar este pedido en otra dirección</label>
-            <input
-              id="chk-dir-entrega"
-              value={actualizacion.direccionEntrega}
-              onChange={(e) => onActualizacion({ ...actualizacion, direccionEntrega: e.target.value })}
-              placeholder="Calle, número, barrio y una referencia"
-              autoComplete="street-address"
-            />
-          </div>
-          <div className="campo">
-            <label htmlFor="chk-solicitud">¿Cambió tu teléfono o tu nombre?</label>
-            <textarea
-              id="chk-solicitud"
-              rows={2}
-              value={actualizacion.solicitud}
-              onChange={(e) => onActualizacion({ ...actualizacion, solicitud: e.target.value })}
-              placeholder="Ej: mi nuevo teléfono es 300 123 4567"
-            />
-            <p className="chk-ayuda">
-              Por tu seguridad no cambiamos estos datos desde la tienda: el negocio los verifica
-              contigo y los actualiza.
-            </p>
-          </div>
-          {error && (
-            <p className="ident-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="chk-ficha-acciones">
-            <button type="button" className="btn btn-verde" onClick={guardarCambios}>
-              <Check size={17} aria-hidden="true" /> Continuar con estos cambios
-            </button>
+      {actualizando ? (
+        <div className="campo chk-actualizar">
+          <label htmlFor="chk-solicitud">¿Qué dato cambió?</label>
+          <textarea
+            id="chk-solicitud"
+            rows={2}
+            value={actualizacion.solicitud}
+            onChange={(e) => onActualizacion({ ...actualizacion, solicitud: e.target.value })}
+            placeholder="Ej: mi nuevo teléfono es 300 123 4567"
+          />
+          <p className="chk-ayuda">
+            Por tu seguridad no cambiamos estos datos desde la tienda: el negocio los verifica contigo y los
+            actualiza.{" "}
             <button
               type="button"
               className="ident-cambiar"
               onClick={() => {
-                onActualizacion({ direccionEntrega: "", solicitud: "" });
-                setError(null);
+                onActualizacion({ ...actualizacion, solicitud: "" });
                 setActualizando(false);
               }}
             >
               Cancelar
             </button>
-          </div>
+          </p>
         </div>
+      ) : (
+        <p className="chk-otra-persona">
+          <button type="button" className="ident-cambiar" onClick={() => setActualizando(true)}>
+            <PencilLine size={14} aria-hidden="true" /> Cambió mi teléfono o mi nombre
+          </button>
+        </p>
       )}
 
       <p className="chk-otra-persona">
@@ -235,14 +168,14 @@ function Registro({ porCedula, cedula, consulta, datos, onDatos, errores, onCamb
     <>
       <h2 className="chk-titulo" id="chk-datos-titulo" tabIndex={-1}>
         <UserRound size={20} aria-hidden="true" />{" "}
-        {completar ? "Completa tus datos" : porCedula ? "Regístrate en un minuto" : "Tus datos de entrega"}
+        {completar ? "Completa tus datos" : "Tus datos"}
       </h2>
       <p className="chk-texto">
         {porCedula
           ? completar
             ? "Te los pedimos una sola vez; en tus próximos pedidos solo escribirás tu cédula."
             : "Es tu primer pedido con nosotros. Te pedimos estos datos una sola vez."
-          : "Para saber a quién y dónde entregar tu pedido."}
+          : "Para saber quién hace el pedido y cómo comunicarnos contigo."}
       </p>
 
       {porCedula && (
@@ -257,7 +190,7 @@ function Registro({ porCedula, cedula, consulta, datos, onDatos, errores, onCamb
       )}
 
       <div className="campo">
-        <label htmlFor="chk-nombre">Tu nombre *</label>
+        <label htmlFor="chk-nombre">Tu nombre completo *</label>
         <input
           id="chk-nombre"
           value={datos.nombre}
@@ -274,7 +207,7 @@ function Registro({ porCedula, cedula, consulta, datos, onDatos, errores, onCamb
         )}
       </div>
       <div className="campo">
-        <label htmlFor="chk-negocio">Nombre del negocio *</label>
+        <label htmlFor="chk-negocio">Nombre de tu negocio *</label>
         <input
           id="chk-negocio"
           value={datos.negocio}
@@ -291,7 +224,7 @@ function Registro({ porCedula, cedula, consulta, datos, onDatos, errores, onCamb
         )}
       </div>
       <div className="campo">
-        <label htmlFor="chk-telefono">Teléfono *</label>
+        <label htmlFor="chk-telefono">Teléfono o WhatsApp *</label>
         <div className="campo-telefono">
           <select value={datos.codigoPais} onChange={cambiar("codigoPais")} aria-label="Código de país">
             {CODIGOS_PAIS.map((c) => (
@@ -314,23 +247,6 @@ function Registro({ porCedula, cedula, consulta, datos, onDatos, errores, onCamb
         {errores.telefono && (
           <p className="ident-error" id="chk-telefono-error">
             {errores.telefono}
-          </p>
-        )}
-      </div>
-      <div className="campo">
-        <label htmlFor="chk-direccion">Dirección de entrega *</label>
-        <input
-          id="chk-direccion"
-          value={datos.direccion}
-          onChange={cambiar("direccion")}
-          placeholder="Calle, número, barrio y una referencia para encontrarte"
-          autoComplete="street-address"
-          aria-invalid={Boolean(errores.direccion)}
-          aria-describedby={errores.direccion ? "chk-direccion-error" : undefined}
-        />
-        {errores.direccion && (
-          <p className="ident-error" id="chk-direccion-error">
-            {errores.direccion}
           </p>
         )}
       </div>

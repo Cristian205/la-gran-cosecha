@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, History, IdCard, Loader2, PackageX, RotateCcw } from "lucide-react";
 import { historialCliente } from "@/lib/datos";
 import type { HistorialCliente, ItemCarrito, PedidoHistorial } from "@/lib/tipos";
-import { useEnvoltorio, useSiteConfig } from "@/componentes/CapaCliente";
+import { useSiteConfig } from "@/componentes/CapaCliente";
 import { mensajeDeConsulta } from "@/componentes/checkout/PasoIdentificacion";
 import { useCart } from "@/estado/carrito";
 import { soloDigitos, useClienteTienda } from "@/estado/clienteTienda";
+import { useCargarPedido } from "@/hooks/useCargarPedido";
+import { consultarCatalogo } from "@/lib/verificarPedido";
+import { cantidadConUnidad } from "@/lib/cantidadHumana";
 import { ajustarARegla, formatoCantidad, formatoPrecio, reglaCantidad } from "@/lib/utiles";
 
 const FECHA = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric" });
@@ -56,6 +59,7 @@ export function MisPedidosPage() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const autoConsultada = useRef(false);
+  const unidades = useUnidades(historial);
 
   async function consultar(valor: string) {
     const digitos = soloDigitos(valor);
@@ -174,12 +178,12 @@ export function MisPedidosPage() {
             ) : (
               <>
                 <p className="ident-texto">
-                  Elige un pedido para repetirlo. Se carga en tu carrito con los precios de hoy y ahí puedes quitar o
+                  Elige un pedido para repetirlo. Te lo preparamos con los precios de hoy y ahí puedes quitar o
                   agregar productos.
                 </p>
                 <ul className="mp-lista">
                   {historial.pedidos.map((p) => (
-                    <TarjetaPedido key={p.id} pedido={p} />
+                    <TarjetaPedido key={p.id} pedido={p} unidades={unidades} />
                   ))}
                 </ul>
               </>
@@ -191,34 +195,57 @@ export function MisPedidosPage() {
   );
 }
 
-function TarjetaPedido({ pedido }: { pedido: PedidoHistorial }) {
-  const { items: enCarrito, reemplazar, agregar } = useCart();
-  const { abrirCarrito } = useEnvoltorio();
+/**
+ * La unidad de cada presentación ("Kilogramo"), por id.
+ *
+ * El historial trae la variedad ("Tommy") pero no en qué unidad se pidió, y
+ * "2 × Mango Tommy" no dice si fueron dos libras o dos cajas. Se completa con
+ * el catálogo; si no responde, el historial se ve igual, sin la unidad.
+ */
+function useUnidades(historial: HistorialCliente | null): Map<number, string> {
+  const ids = useMemo(
+    () => (historial?.pedidos ?? []).flatMap((p) => p.lineas.map((l) => l.producto_id)),
+    [historial]
+  );
+  const [unidades, setUnidades] = useState<Map<number, string>>(new Map());
+  useEffect(() => {
+    if (ids.length === 0) return;
+    let vivo = true;
+    consultarCatalogo(ids)
+      .then(({ productos }) => {
+        if (!vivo) return;
+        const mapa = new Map<number, string>();
+        for (const p of productos.values()) for (const x of p.presentaciones) mapa.set(x.id, x.unidad_venta_nombre);
+        setUnidades(mapa);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [ids]);
+  return unidades;
+}
+
+function TarjetaPedido({ pedido, unidades }: { pedido: PedidoHistorial; unidades: Map<number, string> }) {
+  const enCarrito = useCart((s) => s.totalLineas());
+  const { cargar: cargarPedido, cargando } = useCargarPedido();
   const [preguntando, setPreguntando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
 
   const disponibles = aCarrito(pedido);
-  const agotadas = pedido.lineas.length - disponibles.length;
   const totalLineas = pedido.lineas.length + pedido.personalizados.length;
 
   function cargar(modo: "reemplazar" | "sumar") {
-    if (modo === "reemplazar") reemplazar(disponibles);
-    else disponibles.forEach((i) => agregar(i));
     setPreguntando(false);
-    const fuera = agotadas + pedido.personalizados.length;
-    setAviso(
-      fuera === 0
-        ? null
-        : fuera === 1
-          ? "1 producto no se agregó porque ya no está disponible."
-          : `${fuera} productos no se agregaron porque ya no están disponibles.`
-    );
-    abrirCarrito();
+    void cargarPedido(disponibles, {
+      modo,
+      noDisponibles: pedido.lineas.filter((l) => !l.disponible).map((l) => l.producto_nombre),
+      especiales: pedido.personalizados.map((p) => p.nombre),
+    });
   }
 
-  function pedirDeNuevo() {
+  function repetir() {
     if (disponibles.length === 0) return;
-    if (enCarrito.length > 0) setPreguntando(true);
+    if (enCarrito > 0) setPreguntando(true);
     else cargar("reemplazar");
   }
 
@@ -228,7 +255,7 @@ function TarjetaPedido({ pedido }: { pedido: PedidoHistorial }) {
         <div>
           <p className="mp-pedido-titulo">Pedido #{pedido.id}</p>
           <p className="mp-pedido-meta">
-            {FECHA.format(new Date(pedido.fecha))} · {pedido.estado}
+            {FECHA.format(new Date(pedido.fecha))} · {pedido.seguimiento?.etiqueta ?? pedido.estado}
           </p>
         </div>
         <span className="mp-pedido-total">{formatoPrecio(Number(pedido.total))}</span>
@@ -236,14 +263,19 @@ function TarjetaPedido({ pedido }: { pedido: PedidoHistorial }) {
 
       <details className="mp-pedido-detalle">
         <summary>
-          {totalLineas} {totalLineas === 1 ? "producto" : "productos"}
+          Ver {totalLineas} {totalLineas === 1 ? "producto" : "productos"}
         </summary>
         <ul>
           {pedido.lineas.map((l) => (
             <li key={`${l.presentacion_id}-${l.cantidad}`} className={l.disponible ? "" : "is-agotada"}>
               <span>
-                {formatoCantidad(Number(l.cantidad), l.permite_fraccion)} × {l.producto_nombre}{" "}
-                <small>{l.presentacion_nombre}</small>
+                {l.producto_nombre} <small>{l.presentacion_nombre}</small>
+                <small className="mp-cantidad">
+                  {/* La unidad llega del catálogo un instante después; sin ella no se inventa. */}
+                  {unidades.has(l.presentacion_id)
+                    ? cantidadConUnidad(Number(l.cantidad), unidades.get(l.presentacion_id)!)
+                    : formatoCantidad(Number(l.cantidad), true)}
+                </small>
               </span>
               {l.disponible ? (
                 <span className="mp-precio-hoy">{formatoPrecio(Number(l.precio_actual) * Number(l.cantidad))}</span>
@@ -257,7 +289,8 @@ function TarjetaPedido({ pedido }: { pedido: PedidoHistorial }) {
           {pedido.personalizados.map((p, i) => (
             <li key={`p-${i}`} className="is-agotada">
               <span>
-                {p.cantidad} {p.unidad || "unid."} × {p.nombre}
+                {p.nombre}
+                <small className="mp-cantidad">{cantidadConUnidad(Number(p.cantidad), p.unidad || "unidad")}</small>
               </span>
               <span className="mp-agotado">Fuera de catálogo</span>
             </li>
@@ -266,14 +299,14 @@ function TarjetaPedido({ pedido }: { pedido: PedidoHistorial }) {
       </details>
 
       {preguntando ? (
-        <div className="mp-pregunta" role="group" aria-label="Tu carrito ya tiene productos">
-          <p>Tu carrito ya tiene productos. ¿Qué hacemos?</p>
+        <div className="mp-pregunta" role="group" aria-label="Ya tienes productos en tu pedido">
+          <p>Ya tienes productos en tu pedido. ¿Qué hacemos?</p>
           <div>
-            <button type="button" className="btn btn-verde btn-sm" onClick={() => cargar("reemplazar")}>
-              Reemplazar mi carrito
+            <button type="button" className="btn btn-verde btn-sm" onClick={() => cargar("sumar")}>
+              Agregarlos a lo que ya tengo
             </button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => cargar("sumar")}>
-              Sumar a mi carrito
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => cargar("reemplazar")}>
+              Dejar solo este pedido
             </button>
             <button type="button" className="ident-cambiar" onClick={() => setPreguntando(false)}>
               Cancelar
@@ -284,17 +317,16 @@ function TarjetaPedido({ pedido }: { pedido: PedidoHistorial }) {
         <button
           type="button"
           className="btn btn-verde btn-block mp-repetir"
-          onClick={pedirDeNuevo}
-          disabled={disponibles.length === 0}
+          onClick={repetir}
+          disabled={disponibles.length === 0 || cargando}
         >
-          <RotateCcw size={16} aria-hidden="true" />
-          {disponibles.length === 0 ? "Ningún producto sigue disponible" : "Pedir de nuevo"}
+          {cargando ? (
+            <Loader2 size={16} className="girando" aria-hidden="true" />
+          ) : (
+            <RotateCcw size={16} aria-hidden="true" />
+          )}
+          {disponibles.length === 0 ? "Ningún producto sigue disponible" : cargando ? "Preparando tu pedido…" : "Repetir pedido"}
         </button>
-      )}
-      {aviso && (
-        <p className="mp-aviso" role="status">
-          {aviso}
-        </p>
       )}
     </li>
   );

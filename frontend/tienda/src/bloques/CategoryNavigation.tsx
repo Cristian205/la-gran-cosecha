@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { LayoutGrid } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { obtenerCategorias } from "@/lib/datos";
 import type { Categoria } from "@/lib/tipos";
 import { colorCategoriaTematicoTinte, iconoCategoria } from "@/lib/utiles";
@@ -27,6 +27,10 @@ import { esClicNormal, hrefDeCategoria } from "@/lib/rutas";
  * el nombre y cuántos productos tiene— en vez de un botón de texto: se
  * reconoce antes de leerla. En móvil es una fila con desplazamiento lateral;
  * la elegida se distingue por color, borde y `aria-pressed`, no solo por tono.
+ *
+ * En el teléfono la fila se queda fija bajo la cabecera mientras se recorre el
+ * catálogo: con 190 productos, cambiar de categoría (o volver a «Todos») no
+ * puede costar subir hasta arriba. La elegida se desplaza sola a la vista.
  *
  * Elegir una lleva la vista al COMIENZO del catálogo: si la rejilla está más
  * abajo, porque filtrar algo que no se ve parece no haber hecho nada; y si ya
@@ -57,10 +61,41 @@ export function CategoryNavigation({ todos_texto = "Todos", titulo = "", variant
     obtenerCategorias().then(setCategorias).catch(() => undefined);
   }, [catalogo]);
 
+  const activa = catalogo?.categoriaActiva ?? null;
+  const nav = useRef<HTMLElement>(null);
+  const fila = useRef<HTMLUListElement>(null);
+
+  // Su alto real, para que los saltos del catálogo paren debajo de ella. Cero
+  // donde no va fija (tablet, escritorio): allí no tapa nada.
+  const hayFila = (catalogo?.categorias.length ?? 0) > 0 || categorias.length > 0;
+  useEffect(() => {
+    const el = nav.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const raiz = document.documentElement;
+    const obs = new ResizeObserver(() =>
+      raiz.style.setProperty("--catnav-alto", `${getComputedStyle(el).position === "sticky" ? el.offsetHeight : 0}px`)
+    );
+    obs.observe(el);
+    return () => {
+      obs.disconnect();
+      raiz.style.removeProperty("--catnav-alto");
+    };
+  }, [hayFila]);
+
+  // La elegida, centrada en la fila. Se mueve solo la fila (`scrollTo`):
+  // `scrollIntoView` movería también la página.
+  useEffect(() => {
+    const ul = fila.current;
+    const ficha = ul?.querySelector<HTMLElement>(".is-activa");
+    if (!ul || !ficha || ul.scrollWidth <= ul.clientWidth) return;
+    const centro = ficha.getBoundingClientRect().left - ul.getBoundingClientRect().left + ficha.offsetWidth / 2;
+    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ul.scrollTo({ left: ul.scrollLeft + centro - ul.clientWidth / 2, behavior: quieto ? "auto" : "smooth" });
+  }, [activa, hayFila]);
+
   const lista = catalogo?.categorias.length ? catalogo.categorias : categorias;
   if (lista.length === 0) return null;
 
-  const activa = catalogo?.categoriaActiva ?? null;
   const clase = claseDeVariante(variante, VARIANTES, "categorias-nav", "pills");
   const total = catalogo?.totalCatalogo ?? null;
 
@@ -72,9 +107,9 @@ export function CategoryNavigation({ todos_texto = "Todos", titulo = "", variant
   }
 
   return (
-    <nav className={`catnav ${clase}`} aria-label="Categorías del catálogo">
+    <nav ref={nav} className={`catnav ${clase}`} aria-label="Categorías del catálogo">
       {titulo && <h2 className="catnav-titulo">{titulo}</h2>}
-      <ul className="catnav-lista">
+      <ul ref={fila} className="catnav-lista">
         <li>
           <Ficha
             activa={activa === null}

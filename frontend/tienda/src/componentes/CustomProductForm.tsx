@@ -6,10 +6,10 @@ import { obtenerProductos, obtenerUnidades } from "@/lib/datos";
 import { useCart } from "@/estado/carrito";
 import { useTienda } from "@/estado/tienda";
 import type { Categoria, Producto, UnidadMedida } from "@/lib/tipos";
-import { ajustarCantidad, formatoCantidad, formatoPrecio, normalizarTexto, parsearCantidad } from "@/lib/utiles";
+import { ajustarCantidad, formatoPrecio, normalizarTexto, parsearCantidad } from "@/lib/utiles";
 import { ImagenProducto } from "@/componentes/tienda/ImagenProducto";
 import { SelectorBuscable } from "@/componentes/tienda/SelectorBuscable";
-import { cantidadConUnidad } from "@/lib/cantidadHumana";
+import { cantidadConUnidad, cantidadDelControl } from "@/lib/cantidadHumana";
 
 interface Props {
   categorias: Categoria[];
@@ -391,7 +391,8 @@ export function CustomProductForm({
               id={`${id}-cantidad`}
               type="text"
               autoComplete="off"
-              value={cantidadTexto ?? formatoCantidad(cantidad, true)}
+              value={cantidadTexto ?? cantidadDelControl(cantidad, unidadElegida?.nombre_unidad || "unidad")}
+              onFocus={() => setCantidadTexto(String(cantidad).replace(".", ","))}
               onChange={(e) => setCantidadTexto(e.target.value.replace(/[^\d\s/.,]/g, ""))}
               onBlur={confirmarCantidad}
               onKeyDown={(e) => {

@@ -1,4 +1,5 @@
 import { negocioDeLaPeticion, testigoDeVista } from "./negocio";
+import { conNombresLegibles } from "./nombres";
 
 /**
  * Cliente de la API para el SERVIDOR.
@@ -131,7 +132,7 @@ export async function pedirAlBackend<T>(
   if (!respuesta.ok) {
     throw new Error(`${ruta} respondió ${respuesta.status}`);
   }
-  return (await respuesta.json()) as T;
+  return conNombresLegibles((await respuesta.json()) as T);
 }
 
 /**
