@@ -1,9 +1,12 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { useEnvoltorio } from "@/componentes/CapaCliente";
 import { useSeleccionProducto } from "@/hooks/useSeleccionProducto";
 import type { Producto } from "@/lib/tipos";
-import { formatoCantidad, formatoPrecio } from "@/lib/utiles";
+import { cantidadConUnidad } from "@/lib/cantidadHumana";
+import { formatoPrecio } from "@/lib/utiles";
 import { GaleriaProducto } from "./GaleriaProducto";
 import { PrecioProducto } from "./PrecioProducto";
 import { QuickAdd } from "./QuickAdd";
@@ -22,9 +25,9 @@ import { SelectorPresentacion } from "./SelectorPresentacion";
  *
  * En escritorio la foto, el nombre, el precio, los selectores y el botón
  * caben en una pantalla. El panel va en el orden en que se decide —producto,
- * precio, variedad, presentación, cantidad, agregar— y cada dato sale una
- * sola vez: no hay "Ver mi pedido" aparte porque el propio botón, ya en el
- * pedido, lo abre.
+ * precio, variedad, presentación, agregar— y cada dato sale una sola vez.
+ * "Ver mi pedido" aparece cuando el producto ya está dentro y el botón de
+ * agregar se convirtió en el control de cantidad.
  */
 export function FichaCompra({
   producto,
@@ -36,7 +39,8 @@ export function FichaCompra({
   pie: ReactNode;
 }) {
   const seleccion = useSeleccionProducto(producto);
-  const { presentacion, precioUnitario, cantidad, paso, sinPresentaciones } = seleccion;
+  const { abrirCarrito } = useEnvoltorio();
+  const { presentacion, precioUnitario, cantidad, paso, enCarrito, sinPresentaciones } = seleccion;
 
   return (
     <div className="ficha-cuerpo">
@@ -61,15 +65,19 @@ export function FichaCompra({
               <QuickAdd
                 seleccion={seleccion}
                 productoNombre={producto.nombre_producto}
-                permiteFraccion={producto.permite_fraccion}
                 tamano="grande"
                 textoLargo
               />
               {cantidad > paso + 1e-6 && (
                 <p className="compra-subtotal" aria-live="polite">
-                  {formatoCantidad(cantidad, producto.permite_fraccion)} × {presentacion?.unidad_venta_nombre} ≈{" "}
+                  {cantidadConUnidad(cantidad, presentacion?.unidad_venta_nombre ?? "")} × {formatoPrecio(precioUnitario)} ≈{" "}
                   <b>{formatoPrecio(precioUnitario * cantidad)}</b>
                 </p>
+              )}
+              {enCarrito && (
+                <button type="button" className="compra-ver-pedido" onClick={abrirCarrito}>
+                  Ver mi pedido <ArrowRight size={15} aria-hidden="true" />
+                </button>
               )}
             </div>
           </>

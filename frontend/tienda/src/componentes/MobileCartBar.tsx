@@ -11,11 +11,15 @@ interface Props {
 }
 
 /**
- * Barra fija sobre la navegación inferior, solo en móvil: la mayoría de
- * clientes arma su pedido desde el celular y necesita ver, sin volver arriba,
- * cuánto lleva. Compacta a propósito — cada píxel que ocupa es un píxel menos
- * de catálogo. Salta al cambiar líneas O cantidades (antes solo con líneas
- * nuevas: subir de 2 a 3 libras no daba ninguna señal).
+ * "Mi pedido", fijo sobre la navegación inferior, solo en móvil y solo con
+ * productos: cuántos llevo, cuánto suman y un botón con nombre para verlo.
+ *
+ * Va a todo el ancho y con todo dicho en palabras porque es la única señal de
+ * que existe un pedido en curso para quien nunca ha comprado en línea; la
+ * página reserva su alto (`--alto-barra-carrito`) para que no tape la última
+ * fila de tarjetas. Es baja a propósito —acompaña, no compite con los
+ * productos— pero toda ella es el botón: no hay que acertarle a nada. Salta al
+ * cambiar líneas O cantidades.
  */
 export function MobileCartBar({ onAbrir }: Props) {
   const totalLineas = useCart((s) => s.totalLineas());
@@ -40,20 +44,19 @@ export function MobileCartBar({ onAbrir }: Props) {
         lineas === 1 ? "producto" : "productos"
       }, ${formatoPrecio(totalPrecio)} aproximado`}
     >
-      <span className="barra-carrito-icono">
-        <ShoppingBag size={17} />
-        <span className="barra-carrito-contador" key={lineas}>
-          {lineas}
-        </span>
+      <span className="barra-carrito-icono" aria-hidden="true">
+        <ShoppingBag size={18} />
       </span>
       <span className="barra-carrito-texto">
-        {lineas} {lineas === 1 ? "producto" : "productos"}
+        <span className="barra-carrito-titulo">
+          <b>Mi pedido</b> · {lineas} {lineas === 1 ? "producto" : "productos"}
+        </span>
         <span className="barra-carrito-total">
           {formatoPrecio(totalPrecio)} <small>aprox.</small>
         </span>
       </span>
       <span className="barra-carrito-cta">
-        Ver pedido <ArrowRight size={15} />
+        Ver mi pedido <ArrowRight size={15} aria-hidden="true" />
       </span>
     </button>
   );

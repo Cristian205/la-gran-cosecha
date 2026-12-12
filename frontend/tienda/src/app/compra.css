@@ -1,0 +1,460 @@
+/* ==========================================================================
+   El recorrido de compra
+   Agregar → mi pedido → revisar → enviar. Lo que comparten la tarjeta, la
+   vista rápida y la ficha para agregar, la barra «Mi pedido» del teléfono, la
+   fila de categorías fija, el carrito y el checkout en el móvil.
+   Se carga después de `global.css`. Colores por token: cada negocio trae los
+   suyos.
+   ========================================================================== */
+:root { --alto-barra-carrito: 2.85rem; }
+
+/* ---------- Agregar → − cantidad + (QuickAdd) ----------
+   Los dos estados ocupan la misma caja: al agregar no se mueve nada bajo el
+   dedo. 44 px de alto, lo mínimo para un pulgar. */
+.qadd { --qadd-alto: 2.75rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; width: 100%; }
+.qadd--grande { --qadd-alto: 3.25rem; }
+
+.qadd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  height: var(--qadd-alto);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--marca-700);
+  color: var(--btn-primario-texto);
+  font-size: 0.94rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color var(--t-rapido) ease, transform 0.1s ease;
+}
+.qadd--grande .qadd-btn { font-size: 1rem; }
+.qadd-btn svg { flex: none; }
+.qadd-btn:hover:not(:disabled) { background: var(--marca-800); }
+.qadd-btn:active:not(:disabled) { transform: scale(0.97); }
+.qadd-btn:focus-visible { outline: none; box-shadow: var(--t-foco); }
+.qadd-btn:disabled { background: var(--borde); color: var(--gris-600); cursor: not-allowed; }
+.qadd-btn-texto { overflow: hidden; text-overflow: ellipsis; }
+
+.qadd .qty {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--qadd-alto);
+  padding: 0 0.22rem;
+  background: color-mix(in srgb, var(--marca-100) 75%, var(--superficie));
+  box-shadow: inset 0 0 0 1.5px var(--marca-600);
+  animation: qadd-pop 0.3s var(--t-ease);
+}
+.qadd .qty button {
+  width: calc(var(--qadd-alto) - 0.44rem);
+  height: calc(var(--qadd-alto) - 0.44rem);
+  background: var(--superficie);
+  color: var(--marca-800);
+}
+.qadd .qty button:last-of-type { background: var(--marca-700); color: var(--btn-primario-texto); }
+.qadd .qty button:last-of-type:hover:not(:disabled) { background: var(--marca-800); color: var(--btn-primario-texto); }
+/* Base 0: un <input> conserva su ancho intrínseco (unos 20 caracteres) y
+   empujaba los botones fuera de la tarjeta. */
+.qadd .qty-valor { flex: 1 1 0; width: 0; font-size: 1.05rem; word-spacing: 0.18em; }
+.qadd--grande .qty-valor { font-size: 1.15rem; }
+.qadd-otras {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--marca-700);
+}
+
+/* «3» y debajo «y media»: dos renglones en el hueco de siempre, para que el
+   control no cambie de tamaño. El campo queda detrás, con el texto oculto. */
+.qty-campo { position: relative; display: inline-flex; min-width: 0; height: 100%; align-items: center; }
+.qadd .qty-campo { flex: 1 1 0; }
+.qadd .qty-campo .qty-valor { width: 100%; }
+.qty-campo--palabras .qty-valor:not(:focus) { color: transparent; }
+.qty--carrito .qty-campo--palabras .qty-valor { width: 3.9rem; }
+.qty-lectura {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-align: center;
+  color: var(--tinta);
+  pointer-events: none;
+  animation: qty-in 0.2s var(--t-ease);
+}
+.qty-lectura b { font-size: 1.02rem; font-weight: 800; }
+.qty-lectura b:only-child { font-size: 0.86rem; }
+.qty-lectura small { margin-top: 0.1rem; font-size: 0.72rem; font-weight: 700; }
+/* En la vista rápida el control comparte fila con el botón grande. */
+.compra-fila .qadd .qty button { width: 2.5rem; height: 2.5rem; }
+.mp-cantidad { display: block; }
+/* «1 y media» entero también en el formulario de fuera de catálogo. */
+.cpf-paso input:not(:focus) { font-size: 0.84rem; }
+
+/* En la tarjeta: precio y, debajo, la acción a todo el ancho. */
+.pcard:not(.pcard--compacta) .pcard-compra { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.pcard--compacta .qadd { --qadd-alto: 2.5rem; flex: 0 0 8.5rem; width: 8.5rem; }
+.ficha-compra .qadd { max-width: 24rem; }
+@media (max-width: 860px) {
+  .ficha-compra .qadd { max-width: none; }
+}
+
+/* ---------- «Mi pedido», la barra del teléfono ---------- */
+.barra-carrito-movil { display: none; }
+@media (max-width: 900px) {
+  .barra-carrito-movil {
+    position: fixed;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: calc(var(--alto-nav-inferior) + 0.5rem + env(safe-area-inset-bottom, 0px));
+    z-index: 43;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: var(--alto-barra-carrito);
+    padding: 0 0.45rem 0 0.8rem;
+    border: 0;
+    border-radius: 14px;
+    background: var(--marca-800);
+    color: #fff;
+    text-align: left;
+    box-shadow: 0 14px 30px -12px rgba(var(--sombra-tinte), 0.6);
+    animation: barra-carrito-in 0.25s ease;
+  }
+  .barra-carrito-movil:focus-visible { outline: 3px solid var(--marca-300); outline-offset: 2px; }
+  .barra-carrito-movil.rebote .barra-carrito-cta { animation: barra-carrito-rebote 0.32s ease; }
+  .barra-carrito-icono { display: grid; place-items: center; flex: none; }
+  .barra-carrito-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .barra-carrito-titulo {
+    overflow: hidden;
+    font-size: 0.7rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .barra-carrito-titulo b { font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+  .barra-carrito-total { font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .barra-carrito-total small { font-size: 0.7rem; font-weight: 500; }
+  .barra-carrito-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: none;
+    height: 2.05rem;
+    padding: 0 0.7rem;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--marca-800);
+    font-size: 0.8rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  /* El botón de la tarjeta y la barra ya responden a la vista al agregar: un
+     tercer aviso encima solo tapaba productos. Se queda para los lectores de
+     pantalla, que no ven ninguno de los dos. */
+  body.con-barra-carrito .aviso-agregado-zona {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 379px) {
+  .barra-carrito-icono { display: none; }
+  .barra-carrito-cta { padding: 0 0.6rem; font-size: 0.78rem; }
+}
+
+/* ---------- Encabezado del catálogo: «Mis pedidos» ---------- */
+.shero .shero-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.shero-pedidos {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--marca-600);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--marca-800);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shero-pedidos:hover { background: var(--marca-100); }
+.shero-pedidos:focus-visible { outline: none; box-shadow: var(--t-foco); }
+
+/* ---------- Catálogo en el teléfono ---------- */
+@media (max-width: 767px) {
+  /* Casi de borde a borde: a dos columnas, el margen de la página y el del
+     panel de cada categoría se sumaban y estrechaban las tarjetas. */
+  .vista-tienda .contenedor,
+  .vista-tienda.contenedor { padding-inline: 0.5rem; }
+  .vista-tienda .catnav-lista { margin-inline: -0.5rem; padding-inline: 0.5rem; scroll-padding-inline: 0.5rem; }
+  .vista-tienda .pgrid-grupo { padding-inline: 0.35rem; }
+  .vista-tienda .pgrid-grupo .pgrid-separador { margin-inline: -0.35rem; }
+  .vista-tienda .pgrid { gap: 0.45rem; }
+
+  /* Las categorías, fijas bajo la cabecera: cambiar de una a otra o volver a
+     «Todos» no cuesta subir. La barra del título deja de ir fija: dos franjas
+     se comían la pantalla. El fondo va de borde a borde. */
+  .vista-tienda .catnav {
+    position: sticky;
+    top: calc(var(--navbar-alto, 62px) - 1px);
+    z-index: 31;
+    margin-top: 0.5rem;
+    padding: 0.2rem 0;
+    border-image: conic-gradient(rgba(var(--superficie-rgb), 0.97) 0 0) fill 0 // 0 100vmax;
+    box-shadow: 0 1px 0 var(--borde);
+  }
+  /* La costura en onda del separador recorta la sección con una máscara; en
+     una franja fija recortaba la propia franja (y su fondo de borde a borde). */
+  .vista-tienda .separador--onda + .catnav.catnav {
+    position: sticky;
+    z-index: 31;
+    margin-top: 0;
+    border-top: 0;
+    -webkit-mask: none;
+    mask: none;
+  }
+  .vista-tienda .catnav.catnav:has(+ .separador--onda) { border-bottom: 0; }
+  /* Fichas bajas: la franja va siempre a la vista y cada píxel suyo se lo
+     quita a los productos. El aire de la fila también responde al toque (el
+     `::before`), así que se acierta igual que con una ficha más alta. */
+  .vista-tienda .catnav-lista { padding-block: 0.25rem; gap: 0.35rem; }
+  .vista-tienda .catnav-ficha {
+    position: relative;
+    min-height: 2.1rem;
+    padding: 0.15rem 0.6rem 0.15rem 0.25rem;
+    gap: 0.35rem;
+  }
+  .vista-tienda .catnav-ficha::before { content: ""; position: absolute; inset: -0.3rem -0.15rem; }
+  .vista-tienda .catnav-media { width: 1.6rem; height: 1.6rem; }
+  .vista-tienda .catnav-media img { width: 1.15rem; height: 1.15rem; }
+  .vista-tienda .catnav-icono-todos { width: 0.95rem; height: 0.95rem; }
+  .vista-tienda .catnav-nombre { font-size: 0.8rem; }
+  .vista-tienda .catnav-cuenta { font-size: 0.7rem; }
+  .vista-tienda .catnav-ficha.is-activa {
+    border-color: var(--marca-700);
+    background: var(--marca-700);
+    color: var(--btn-primario-texto);
+    box-shadow: none;
+  }
+  .vista-tienda .catnav-ficha.is-activa .catnav-media { background: rgba(255, 255, 255, 0.92); }
+  .vista-tienda .catnav-ficha.is-activa .catnav-cuenta { color: inherit; opacity: 0.85; }
+
+  .vista-tienda .tbar { position: static; margin-top: 0.4rem; border-image: none; box-shadow: none; }
+  /* Las categorías ya están siempre a la vista justo encima. */
+  .vista-tienda .tbar .tbar-acciones .tbar-btn--categorias { display: none; }
+  .vista-tienda .tbar .tbar-titulo h2 { font-size: 1.05rem; }
+  .vista-tienda .tbar .tbar-conteo { font-size: 0.8rem; }
+  .vista-tienda .tbar .tbar-acciones .tbar-btn { min-width: 3.4rem; min-height: 2.75rem; font-size: 0.72rem; }
+
+  .vista-tienda .catalogo { scroll-margin-top: calc(var(--navbar-alto, 62px) + var(--catnav-alto, 3rem) + 3.2rem); }
+  .vista-tienda .pgrid > .pcard { scroll-margin-top: calc(var(--navbar-alto, 62px) + var(--catnav-alto, 3rem) + 0.75rem); }
+
+  /* Encabezado: menos alto, para llegar antes a los productos. */
+  .vista-tienda .shero .shero-inner { padding: 0.6rem 0 0.7rem; }
+  .vista-tienda .shero.shero--con-imagen-movil .shero-media img { max-height: 6rem; }
+
+  /* Una cifra y «Mis pedidos», en la misma fila. */
+  .vista-tienda .shero .shero-stat + .shero-stat { display: none; }
+  /* Los favoritos, en media pantalla menos: lo que vende es el catálogo. */
+  .vista-tienda .favs.favs { padding-top: 0.6rem; }
+  .vista-tienda .favs .favs-subtitulo,
+  .vista-tienda .favs .favs-banner-texto { display: none; }
+  .vista-tienda .favs .favs-banner { min-height: 9.5rem; }
+  .vista-tienda .favs .favs-banner-info { padding-block: 0.75rem; gap: 0.4rem; }
+
+  /* Tarjeta: letra que se lee sin acercar el teléfono. */
+  .pcard:not(.pcard--compacta) .pcard-cuerpo { gap: 0.3rem; padding: 0.45rem 0.5rem 0.5rem; }
+  .pcard:not(.pcard--compacta) .pcard-nombre { font-size: clamp(0.95rem, 4.1vw, 1.05rem); }
+  .pcard-campos { gap: 0.3rem; }
+  .pcard-campo { min-height: 2.15rem; font-size: 0.86rem; }
+  .pcard-campo .selp-valor { overflow-wrap: break-word; }
+  .pcard-campo .selp-prefijo { font-size: 0.8rem; font-weight: 500; text-transform: none; }
+  /* A dos columnas, "VARIEDAD:" dejaba el nombre partido letra a letra. La
+     hoja y el nombre bastan a la vista; el control conserva su etiqueta. */
+  .pcard-campo:has(.lucide-leaf) .selp-prefijo { display: none; }
+  .pcard:not(.pcard--compacta) .pcard-compra .precio-valor { font-size: 1.2rem; }
+  .pcard:not(.pcard--compacta) .pcard-compra .precio-meta { margin: 0; font-size: 0.78rem; }
+  /* Más bajas: foto apaisada y el precio en un renglón. La unidad ya se lee
+     justo encima («Por: Libra»), así que no se repite junto al precio. */
+  .vista-tienda .pgrid .pcard:not(.pcard--compacta) .pcard-media { aspect-ratio: 8 / 5; }
+  .vista-tienda .pgrid .pcard:not(.pcard--compacta) .pcard-compra { gap: 0.35rem; padding-top: 0; }
+  .pcard:not(.pcard--compacta) .pcard-compra .precio { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 0.35rem; }
+  .pcard:not(.pcard--compacta) .precio-meta-unidad { display: none; }
+  .pcard:not(.pcard--compacta) .qadd { --qadd-alto: 2.5rem; }
+}
+
+/* ---------- Checkout ---------- */
+.checkout.chk .ident-etiqueta { display: block; margin-bottom: 0.4rem; font-size: 0.95rem; font-weight: 600; }
+.checkout.chk .ident-fila { flex-wrap: wrap; }
+.checkout.chk .ident-etiqueta { flex: 1 0 100%; margin-bottom: 0; }
+.checkout.chk .ident-fila input { flex: 1 1 12rem; min-width: 0; min-height: 3rem; font-size: 1rem; }
+.checkout.chk .ident-btn { min-height: 3rem; }
+@media (max-width: 520px) {
+  /* La fila pasa a columna: ahí la base es el ALTO del campo. */
+  .checkout.chk .ident-fila input { flex: none; width: 100%; }
+}
+/* 16 px: por debajo de eso, el iPhone acerca la página al tocar un campo. */
+.checkout.chk .campo label { font-size: 0.95rem; }
+.checkout.chk .campo input,
+.checkout.chk .campo select,
+.checkout.chk .campo textarea { min-height: 3rem; font-size: 1rem; }
+.checkout.chk .campo [aria-invalid="true"] { border-color: #dc2626; }
+.checkout.chk .chk-texto { font-size: 0.95rem; }
+.checkout.chk .chk-ayuda { font-size: 0.85rem; }
+.checkout.chk .ident-cambiar { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.5rem; font-size: 0.9rem; }
+.checkout.chk .chk-ayuda .ident-cambiar { min-height: 0; font-size: inherit; }
+.chk-otra-persona + .chk-otra-persona { margin-top: 0; }
+.chk-ficha dt { font-size: 0.75rem; }
+
+.chk-aviso {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--acento-400) 16%, var(--superficie));
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--tinta);
+}
+.chk-aviso svg { flex: none; margin-top: 0.12rem; color: color-mix(in srgb, var(--acento-600) 75%, black); }
+.chk-aviso p { margin: 0; }
+.chk-aviso p + p { margin-top: 0.3rem; }
+.chk-aviso--alerta { background: #fef2f2; }
+.chk-aviso--alerta svg { color: #b91c1c; }
+.chk-aviso button {
+  min-height: 2.5rem;
+  margin-top: 0.6rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.chk-aviso button:focus-visible { outline: none; box-shadow: var(--t-foco); }
+
+.chk-opciones { display: grid; gap: 0.6rem; margin: 0.8rem 0 1.1rem; padding: 0; border: 0; }
+.chk-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.85rem 1rem;
+  border: 1.5px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  cursor: pointer;
+}
+.chk-opcion:has(:checked) { border-color: var(--marca-700); background: color-mix(in srgb, var(--marca-100) 55%, var(--superficie)); }
+.chk-opcion:has(:focus-visible) { box-shadow: var(--t-foco); }
+.chk-opcion input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--marca-700); }
+.chk-opcion span { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; font-size: 0.98rem; }
+.chk-opcion small { font-size: 0.88rem; color: var(--gris-600); }
+
+.chk-bloque-cab h3 { font-size: 1.02rem; }
+.chk-datos,
+.chk-direccion { font-size: 0.95rem; }
+.chk-observacion { display: flex; gap: 0.45rem; margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--gris-600); white-space: pre-line; overflow-wrap: anywhere; }
+.chk-observacion svg { flex: none; margin-top: 0.15rem; color: var(--marca-700); }
+.chk-falta { margin: -0.5rem 0 1rem; font-size: 0.9rem; font-weight: 700; color: #b91c1c; text-align: left; }
+.chk-titulo + .chk-opciones,
+.chk-titulo + .campo { margin-top: 0.9rem; }
+.chk-bloque-cab .ident-cambiar { margin: -0.5rem 0; }
+.chk-pago { margin: 0; text-align: left; font-size: 0.92rem; line-height: 1.5; }
+.chk-pago a { font-weight: 700; color: var(--marca-700); }
+.checkout.chk .chk-contadores { margin: 0 0 0.6rem; }
+.checkout.chk .chk-resumen-lineas { gap: 0; font-size: 0.95rem; }
+.checkout.chk .chk-resumen-lineas li { align-items: baseline; padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--borde) 70%, transparent); }
+.chk-resumen-lineas small { display: block; font-size: 0.84rem; color: var(--gris-600); }
+.chk-resumen-lineas .is-agotada b { text-decoration: line-through; }
+.chk-resumen-lineas .is-agotada > span:last-child { color: #b91c1c; }
+/* Sin margen a los lados de la tarjeta ancha, el botón flotante caía encima de
+   «Confirmar y enviar pedido». */
+@media (max-width: 1300px) {
+  body.en-checkout:has(.chk-dupla) .whatsapp-flotante { display: none; }
+}
+/* En PC el paso 3 aprovecha el ancho: quién y dónde, lado a lado; los
+   productos, de a tres por línea. */
+@media (min-width: 901px) {
+  .chk-dupla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin-bottom: 0.9rem; }
+  .chk-dupla > .chk-bloque { margin: 0; }
+  /* Las casillas, de a dos; la que queda sola ocupa toda la línea. */
+  .chk-acuerdos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.9rem; }
+  .chk-acuerdos > div { display: flex; flex-direction: column; }
+  .chk-acuerdos > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .chk-acuerdos .checkout-acuerdo { flex: 1; }
+  /* Más ancho solo aquí: los formularios de los otros pasos se leen mejor
+     en una columna estrecha. */
+  .checkout.chk:has(.chk-dupla) { max-width: 1120px; }
+  .checkout.chk .chk-resumen-lineas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Una línea entre columnas y otra entre filas: cada producto, en su casilla. */
+  .checkout.chk .chk-resumen-lineas li { padding: 0.8rem 1.25rem; border-color: var(--borde); }
+  .checkout.chk .chk-resumen-lineas li:not(:nth-child(3n + 1)) { border-left: 1px solid var(--borde); }
+  .checkout.chk .chk-resumen-lineas li:nth-child(3n + 1) { padding-left: 0; }
+  .checkout.chk .chk-resumen-lineas li:nth-child(3n) { padding-right: 0; }
+  .chk-resumen-lineas li > span:first-child { min-width: 0; text-align: left; overflow-wrap: break-word; }
+}
+.checkout.chk .checkout-acuerdo { font-size: 0.9rem; }
+.checkout.chk .checkout-acuerdo input { width: 1.25rem; height: 1.25rem; margin-top: 0.05rem; }
+.checkout.chk .checkout-seguridad { padding-top: 0.6rem; color: var(--gris-600); }
+.chk-siguiente { justify-content: center; min-height: 3rem; }
+
+/* Checkout en el móvil: la pantalla entera para el pedido. Sin la navegación
+   inferior ni el pie del sitio, el botón de continuar queda abajo del todo. */
+@media (max-width: 900px) {
+  body.en-checkout { --alto-nav-inferior: 0px; --reserva-inferior: 0px; padding-bottom: 0; }
+  body.en-checkout .nav-inferior,
+  body.en-checkout .footer,
+  body.en-checkout .whatsapp-flotante { display: none; }
+}
+@media (max-width: 767px) {
+  .checkout.chk .chk-paso-nombre { font-size: 0.82rem; }
+  .checkout.chk .chk-titulo { font-size: 1.25rem; }
+  .chk-pie { padding-bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px)); }
+  .chk-pie .chk-atras { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; }
+  .chk-pie .chk-pie-total span { font-size: 0.78rem; }
+  .chk-pie .chk-pie-total b { font-size: 1.2rem; }
+  .chk-pie .chk-siguiente { font-size: 0.98rem; }
+  /* Enviar es la acción más importante de la tienda: a todo el ancho y con su
+     nombre completo. */
+  .chk-pie--enviar { flex-wrap: wrap; }
+  .chk-pie--enviar .chk-siguiente { flex: 1 0 100%; min-height: 3.25rem; font-size: 1.02rem; }
+}
+
+/* ---------- Mis pedidos ---------- */
+.mis-pedidos-pagina .ident-texto { font-size: 0.95rem; }
+.mis-pedidos-pagina .ident-fila input { min-height: 3rem; font-size: 1rem; }
+.mis-pedidos-pagina .ident-btn { min-height: 3rem; }
+.mp-pedido-meta { font-size: 0.88rem; }
+.mp-pedido-detalle { font-size: 0.92rem; }
+.mp-pedido-detalle summary { display: flex; align-items: center; min-height: 2.5rem; }
+.mp-pedido-detalle summary::after { content: "⌄"; margin-left: 0.4rem; }
+.mp-pedido-detalle[open] summary::after { transform: rotate(180deg); }
+.mp-repetir { min-height: 3rem; }
+.mp-pregunta .btn { min-height: 2.75rem; }
+@media (max-width: 520px) {
+  .mis-pedidos-pagina .checkout { padding: 1.3rem 1.1rem; }
+  .mp-pregunta .btn { flex: 1 1 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qadd .qty,
+  .qty-lectura,
+  .barra-carrito-movil,
+  .barra-carrito-movil.rebote .barra-carrito-cta { animation: none; }
+  .qadd-btn { transition: none; }
+}

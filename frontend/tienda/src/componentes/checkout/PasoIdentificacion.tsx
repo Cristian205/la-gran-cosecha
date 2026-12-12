@@ -28,7 +28,8 @@ interface Props {
 }
 
 /**
- * Paso 1: ¿quién hace el pedido?
+ * La primera parte de «Tus datos», en tiendas que identifican por cédula:
+ * ¿quién hace el pedido?
  *
  * La cédula se consulta en el servidor, que solo devuelve lo justo para que la
  * persona se reconozca ("Juan P.", "•••• 4567", "Cra 12…") y limita cuántas
@@ -36,7 +37,7 @@ interface Props {
  * ni la dirección de nadie (ver `backend/apps/orders/clientes_tienda.py`).
  *
  * Quien ya pidió desde este navegador no la vuelve a escribir: se consulta
- * sola y se pasa directo a confirmar sus datos.
+ * sola y aparecen sus datos.
  */
 export function PasoIdentificacion({ cedula, onCedula, onIdentificado }: Props) {
   const recordada = useClienteTienda((s) => s.cedula);
@@ -79,7 +80,7 @@ export function PasoIdentificacion({ cedula, onCedula, onIdentificado }: Props) 
       </h2>
       <p className="chk-texto">
         Escribe tu cédula. Si ya nos has pedido, recuperamos tus datos y no tendrás que volver a
-        escribirlos; si es tu primera vez, te registramos en el siguiente paso.
+        escribirlos.
       </p>
 
       <form
@@ -89,7 +90,7 @@ export function PasoIdentificacion({ cedula, onCedula, onIdentificado }: Props) 
           void consultar(cedula);
         }}
       >
-        <label className="sr-only" htmlFor="chk-cedula">
+        <label className="ident-etiqueta" htmlFor="chk-cedula">
           Número de cédula
         </label>
         <input
@@ -102,7 +103,7 @@ export function PasoIdentificacion({ cedula, onCedula, onIdentificado }: Props) 
           }}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="Número de cédula"
+          placeholder="Ej: 1020345678"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "chk-cedula-error" : "chk-cedula-ayuda"}
           disabled={consultando}

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import {
   ArrowRight,
@@ -15,9 +14,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSiteConfig } from "@/componentes/CapaCliente";
-import { useCart } from "@/estado/carrito";
 import { useClienteTienda } from "@/estado/clienteTienda";
 import { useUltimoPedido } from "@/estado/ultimoPedido";
+import { useCargarPedido } from "@/hooks/useCargarPedido";
 
 interface Props {
   titulo?: string;
@@ -75,8 +74,7 @@ export function PanelPedidosAnteriores({ beneficios = [] }: { beneficios?: Benef
   const porCedula = config.identificacion_clientes === "cedula";
   const nombre = useClienteTienda((s) => s.nombre);
   const { items, fecha } = useUltimoPedido();
-  const agregar = useCart((s) => s.agregar);
-  const router = useRouter();
+  const { cargar, cargando } = useCargarPedido();
 
   let titulo = "¿Ya nos has pedido antes?";
   let texto: string;
@@ -99,10 +97,8 @@ export function PanelPedidosAnteriores({ beneficios = [] }: { beneficios?: Benef
       <button
         type="button"
         className="favs-panel-cta"
-        onClick={() => {
-          items.forEach((item) => agregar(item));
-          router.push("/tienda/pedido");
-        }}
+        onClick={() => void cargar(items)}
+        disabled={cargando}
       >
         Repetir pedido <ArrowRight size={16} aria-hidden="true" />
       </button>
@@ -173,19 +169,13 @@ function RepetirUltimoDelNavegador({
   boton_texto = "Repetir pedido",
 }: Props) {
   const { items, fecha } = useUltimoPedido();
-  const agregar = useCart((s) => s.agregar);
-  const router = useRouter();
+  const { cargar, cargando } = useCargarPedido();
 
   if (items.length === 0) return null;
 
   const fechaTexto = fecha
     ? new Date(fecha).toLocaleDateString("es-CO", { day: "numeric", month: "long" })
     : "";
-
-  function repetirPedido() {
-    items.forEach((item) => agregar(item));
-    router.push("/tienda/pedido");
-  }
 
   return (
     <section className="seccion">
@@ -200,7 +190,7 @@ function RepetirUltimoDelNavegador({
             {items.length === 1 ? "producto" : "productos"}
           </p>
         </div>
-        <button className="btn btn-verde" onClick={repetirPedido}>
+        <button className="btn btn-verde" onClick={() => void cargar(items)} disabled={cargando}>
           {boton_texto}
         </button>
       </div>

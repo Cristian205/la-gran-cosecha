@@ -57,7 +57,12 @@ async function reenviar(peticion: NextRequest, partes: string[]) {
 
   const { slug, host } = await negocioDeLaPeticion();
   const destino = new URL(API.replace(/\/$/, "") + ruta);
-  peticion.nextUrl.searchParams.forEach((v, k) => destino.searchParams.set(k, v));
+  // `_` pide el dato del momento (ver `productosAlMomento`): al ser distinto en
+  // cada petición la CDN no lo encuentra guardado. Es cosa de este puente.
+  const alMomento = peticion.nextUrl.searchParams.has("_");
+  peticion.nextUrl.searchParams.forEach((v, k) => {
+    if (k !== "_") destino.searchParams.set(k, v);
+  });
 
   const cabeceras: Record<string, string> = { Accept: "application/json" };
   if (CLAVE) {
@@ -86,7 +91,7 @@ async function reenviar(peticion: NextRequest, partes: string[]) {
   // que `REVALIDAR_SEGUNDOS` para las páginas—: las tandas del catálogo ya no
   // tienen que viajar hasta Django en cada scroll. Los errores no se guardan.
   if (peticion.method === "GET" && respuesta.ok) {
-    salida["Cache-Control"] = "public, s-maxage=60, stale-while-revalidate=60";
+    salida["Cache-Control"] = alMomento ? "no-store" : "public, s-maxage=60, stale-while-revalidate=60";
   }
   return new NextResponse(cuerpo, { status: respuesta.status, headers: salida });
 }

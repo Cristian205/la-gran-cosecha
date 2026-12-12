@@ -260,11 +260,6 @@ export function cantidadInicial(regla: ReglaCantidad): number {
   return Number((regla.minimo + Math.ceil((1 - regla.minimo) / regla.paso - 1e-9) * regla.paso).toFixed(2));
 }
 
-/** ¿Se escribe con fracciones? (para `formatoCantidad`). */
-export function esFraccionaria(regla: ReglaCantidad): boolean {
-  return regla.decimales > 0;
-}
-
 /** Suma `delta` a `valor` respetando el paso, sin bajar de la mínima (por defecto, un paso). */
 export function ajustarCantidad(valor: number, delta: number, paso: number, minimo: number = paso): number {
   return ajustarARegla(valor + delta, { minimo, paso, decimales: 2 });

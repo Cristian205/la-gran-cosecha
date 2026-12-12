@@ -13,7 +13,7 @@ import { altDeProducto, colorCategoriaTematicoTinte, normalizarTexto } from "@/l
 import { BadgeCategoria } from "@/componentes/tienda/IdentidadCategoria";
 import { ImagenProducto } from "@/componentes/tienda/ImagenProducto";
 import { PrecioProducto } from "@/componentes/tienda/PrecioProducto";
-import { QuickAdd } from "@/componentes/tienda/QuickAdd";
+import { QuickAdd, UnidadDeVenta } from "@/componentes/tienda/QuickAdd";
 import { SelectorPresentacion, SelectorVariedad } from "@/componentes/tienda/SelectorPresentacion";
 
 /**
@@ -66,16 +66,15 @@ interface Props {
  * La tarjeta de producto: imagen → qué es → cuánto cuesta → cuánto llevo.
  *
  * El orden de lectura es el mismo en todos los tamaños: foto → nombre →
- * [Variedad:] → cantidad + unidad ("(−) 5 (+) Kilogramos ⌄") → precio →
- * agregar. Son los mismos selectores de siempre sobre la misma
+ * [Variedad:] → [Por:] (la unidad de venta) → precio → «Agregar», que se
+ * convierte en el − cantidad + en cuanto el producto entra al pedido. Son los mismos selectores de siempre sobre la misma
  * `useSeleccionProducto`: elegir una variedad recarga sus unidades y el
  * precio, elegir una unidad cambia la presentación y su precio.
  *
  * La variedad tiene su propia línea aunque sea una sola ("Variedad: Común",
  * fija, sin flecha): así todas las tarjetas de una fila tienen la misma
  * estructura y la de una sola variedad no queda con un hueco junto a la
- * vecina que tiene selector. El CSS solo cambia medidas por tamaño; el
- * teléfono deja el botón en su icono para que quepan dos columnas.
+ * vecina que tiene selector. El CSS solo cambia medidas por tamaño.
  *
  * Imagen y nombre abren la vista rápida (más grande, con las unidades y sus
  * precios a la vista) sin salir del catálogo; siguen siendo un enlace real a
@@ -191,9 +190,9 @@ function TarjetaProducto({
             {/* La variedad, en su línea y con su rótulo. Elegir aquí recoloca
                 unidades, precio, foto y cantidad por el mismo camino de
                 siempre. Sin variedad no se dibuja nada: ni campo ni hueco. */}
-            {!esCompacta && (variasVariantes || variedad) && (
+            {!esCompacta && (
               <div className="pcard-campos">
-                {variasVariantes && seleccion.grupo ? (
+                {!variasVariantes && !variedad ? null : variasVariantes && seleccion.grupo ? (
                   <SelectorVariedad
                     seleccion={seleccion}
                     productoNombre={producto.nombre_producto}
@@ -212,6 +211,7 @@ function TarjetaProducto({
                     <span className="selp-valor">{variedad}</span>
                   </span>
                 )}
+                <UnidadDeVenta seleccion={seleccion} productoNombre={producto.nombre_producto} />
               </div>
             )}
 
@@ -225,17 +225,9 @@ function TarjetaProducto({
                 unidad={presentacion?.unidad_venta_nombre}
                 metaLarga={!esCompacta}
               />
-              {/* "Agregar al pedido" con texto; el teléfono lo deja en su
-                  icono por CSS (el `aria-label` del botón no cambia).
-                  `conUnidad`: la unidad de venta va junto a la cantidad y en
-                  plural ("(−) 5 (+) Kilogramos ⌄"). Son las presentaciones
-                  reales de la variedad elegida, no la unidad base. */}
               <QuickAdd
                 seleccion={seleccion}
                 productoNombre={producto.nombre_producto}
-                permiteFraccion={producto.permite_fraccion}
-                textoLargo={!esCompacta}
-                conUnidad={!esCompacta}
               />
             </div>
           </>

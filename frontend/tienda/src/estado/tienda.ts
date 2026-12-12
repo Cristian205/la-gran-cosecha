@@ -2,8 +2,8 @@ import { create } from "zustand";
 import type { Producto } from "@/lib/tipos";
 
 /**
- * Estado efímero de la experiencia de compra: el aviso de "agregado" y la
- * vista rápida de un producto. No se persiste —a diferencia del carrito— y no
+ * Estado efímero de la experiencia de compra: el aviso de "agregado", las
+ * notas de un pedido repetido y la vista rápida de un producto. No se persiste —a diferencia del carrito— y no
  * vive en `CatalogoContexto` porque las dos cosas ocurren también fuera del
  * catálogo: una tarjeta del Inicio o de "También te puede interesar" agrega y
  * abre la vista rápida igual que una de /tienda.
@@ -24,6 +24,11 @@ interface EstadoTienda {
   avisar: (aviso: Omit<AvisoAgregado, "id">) => void;
   cerrarAviso: () => void;
 
+  /** Lo que hay que saber del pedido que se acaba de repetir (qué no se pudo
+   *  traer). Lo muestra el carrito y se borra al cerrarlo. */
+  notasPedido: string[];
+  anotarPedido: (notas: string[]) => void;
+
   vistaRapida: Producto | null;
   abrirVistaRapida: (producto: Producto) => void;
   cerrarVistaRapida: () => void;
@@ -35,6 +40,9 @@ export const useTienda = create<EstadoTienda>()((set) => ({
   aviso: null,
   avisar: (aviso) => set({ aviso: { ...aviso, id: siguienteId++ } }),
   cerrarAviso: () => set({ aviso: null }),
+
+  notasPedido: [],
+  anotarPedido: (notasPedido) => set({ notasPedido }),
 
   vistaRapida: null,
   abrirVistaRapida: (producto) => set({ vistaRapida: producto }),

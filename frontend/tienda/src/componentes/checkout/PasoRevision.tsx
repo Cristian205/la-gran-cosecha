@@ -2,20 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ClipboardList, PackageOpen, Plus, Search, Trash2, Undo2, X } from "lucide-react";
+import { ChevronDown, ClipboardList, PackageOpen, Plus, Search, Trash2, X } from "lucide-react";
 import { CantidadLinea } from "@/componentes/CartDrawer";
+import { BarraDeshacer, DESHACER_MS } from "@/componentes/tienda/BarraDeshacer";
 import { useCart } from "@/estado/carrito";
-import { partesPresentacion } from "@/lib/cantidadHumana";
+import { cantidadConUnidad, partesPresentacion } from "@/lib/cantidadHumana";
 import { obtenerCategorias, obtenerProductosPorIds } from "@/lib/datos";
 import type { ItemCarrito, ItemPersonalizado } from "@/lib/tipos";
-import { esFraccionaria, formatoCantidad, formatoPrecio, normalizarTexto, reglaDeItem } from "@/lib/utiles";
+import { formatoPrecio, normalizarTexto, reglaDeItem } from "@/lib/utiles";
 
 /** Líneas que se pintan de entrada en cada grupo; el resto, a pedido. */
 const LINEAS_POR_TANDA = 20;
 /** Hasta cuántas líneas en total los grupos arrancan abiertos. */
 const ABIERTOS_HASTA = 20;
-/** Cuánto dura el "Deshacer" de una línea quitada. */
-const DESHACER_MS = 6000;
 const SIN_CATEGORIA = "Otros productos";
 /** El filtro `?ids=` del catálogo atiende como mucho 50 ids por consulta
  *  (`filtrar_ids` en `backend/apps/catalog/filters.py`): las tandas, de 50. */
@@ -88,11 +87,12 @@ export function textoUnidades(n: number): string {
 }
 
 export function textoReferencias(n: number): string {
-  return `${n} ${n === 1 ? "referencia" : "referencias"}`;
+  return `${n} ${n === 1 ? "producto" : "productos"}`;
 }
 
 /**
- * Paso 3: revisar y corregir el pedido sin volver al catálogo.
+ * Revisar y corregir el pedido sin volver al catálogo. Se abre desde el paso 3
+ * («Modificar»), que es donde se lee completo antes de enviarlo.
  *
  * Pensado para pedidos de abastecimiento de 100 líneas o más:
  *   - Agrupado por categoría en grupos desplegables (cerrados de entrada si
@@ -161,7 +161,7 @@ export function PasoRevision() {
         </h2>
         {quitado ? (
           <BarraDeshacer
-            item={quitado}
+            nombre={quitado.productoNombre}
             onDeshacer={() => {
               agregar(quitado);
               setQuitado(null);
@@ -200,7 +200,7 @@ export function PasoRevision() {
     <section className="chk-seccion" aria-labelledby="chk-pedido-titulo">
       <div className="chk-pedido-cab">
         <h2 className="chk-titulo" id="chk-pedido-titulo" tabIndex={-1}>
-          <ClipboardList size={20} aria-hidden="true" /> Revisa tu pedido
+          <ClipboardList size={20} aria-hidden="true" /> Modifica tu pedido
         </h2>
         <Link href="/tienda" className="checkout-editar chk-agregar">
           <Plus size={14} aria-hidden="true" /> Agregar productos
@@ -242,7 +242,7 @@ export function PasoRevision() {
 
       {quitado && (
         <BarraDeshacer
-          item={quitado}
+          nombre={quitado.productoNombre}
           onDeshacer={() => {
             agregar(quitado);
             setQuitado(null);
@@ -283,19 +283,6 @@ export function PasoRevision() {
         </div>
       )}
     </section>
-  );
-}
-
-function BarraDeshacer({ item, onDeshacer }: { item: ItemCarrito; onDeshacer: () => void }) {
-  return (
-    <div className="chk-deshacer" role="status">
-      <span>
-        Quitaste <b>{item.productoNombre}</b>.
-      </span>
-      <button type="button" onClick={onDeshacer}>
-        <Undo2 size={15} aria-hidden="true" /> Deshacer
-      </button>
-    </div>
   );
 }
 
@@ -360,7 +347,7 @@ function GrupoPedido({
                 <div className="chk-linea-info">
                   <span className="chk-linea-nombre">{p.nombre}</span>
                   <span className="chk-linea-detalle">
-                    {formatoCantidad(p.cantidad, true)} {p.unidadNombre || "unid."} · fuera de catálogo
+                    {cantidadConUnidad(p.cantidad, p.unidadNombre || "unidad")} · fuera de catálogo
                   </span>
                 </div>
                 <span className="chk-linea-subtotal chk-linea-subtotal--pendiente">Por confirmar</span>
@@ -410,17 +397,15 @@ function LineaRevision({
           {[variante, unidad].filter(Boolean).join(" · ")}
           <span className="chk-linea-unitario">
             {" "}
-            · {formatoPrecio(item.precioUnitario)}
-            {unidad ? ` / ${unidad.toLowerCase()}` : ""}
+            · {cantidadConUnidad(item.cantidad, unidad)} × {formatoPrecio(item.precioUnitario)}
           </span>
         </span>
       </div>
       <CantidadLinea
         nombre={item.productoNombre}
         cantidad={item.cantidad}
-        paso={regla.paso}
-        minimo={regla.minimo}
-        permiteFraccion={item.permiteFraccion || esFraccionaria(regla)}
+        regla={regla}
+        unidad={unidad}
         onCambiar={(n) => onCantidad(item.presentacionId, n, regla.minimo)}
       />
       <span key={subtotal} className="chk-linea-subtotal carrito-cifra--cambia">

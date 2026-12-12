@@ -18,7 +18,7 @@ import type { Producto } from "@/lib/tipos";
 export const CLAVE_CACHE_CATALOGO = "kryonx-catalogo";
 
 /** Sube si cambia la forma de lo guardado: lo viejo se descarta solo. */
-const VERSION = 1;
+const VERSION = 2;
 
 /** Pasado esto, la lista guardada no se usa: se empieza de cero. */
 const VIGENCIA_MS = 12 * 60 * 60 * 1000;

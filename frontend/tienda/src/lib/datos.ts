@@ -29,6 +29,7 @@ import type {
   UnidadMedida,
 } from "@/lib/tipos";
 import type { LegalGuardado } from "@/lib/legal/tipos";
+import { conNombresLegibles } from "@/lib/nombres";
 
 const BASE = "/api";
 
@@ -54,7 +55,7 @@ async function pedir<T>(
   }
   const r = await fetch(url, { headers: { Accept: "application/json" }, signal });
   if (!r.ok) throw new Error(`${ruta} respondio ${r.status}`);
-  return (await r.json()) as T;
+  return conNombresLegibles((await r.json()) as T);
 }
 
 async function enviar<T>(ruta: string, cuerpo: unknown): Promise<T> {
@@ -69,7 +70,7 @@ async function enviar<T>(ruta: string, cuerpo: unknown): Promise<T> {
     Object.assign(e, { detalle: datos, estado: r.status });
     throw e;
   }
-  return datos as T;
+  return conNombresLegibles(datos as T);
 }
 
 // Exportada: `lib/pagina.ts` la reusa para desempaquetar en el servidor lo
@@ -252,6 +253,23 @@ export async function obtenerProductosPorIds(ids: number[]): Promise<Producto[]>
     `/catalog/products/?ids=${ids.join(",")}&page_size=${ids.length}`
   );
   return ordenarPorIds(desempaquetar(datos), ids);
+}
+
+/**
+ * Los mismos productos, pero como están AHORA: sin las cachés del navegador ni
+ * de la CDN, que pueden servir el catálogo de hace hasta dos minutos. Para
+ * comprobar un pedido antes de enviarlo: con el dato guardado, el servidor
+ * rechazaba un producto agotado y la tienda seguía mostrándolo disponible.
+ * El puente (`app/api/[...ruta]/route.ts`) se queda con `_`; Django no lo ve.
+ */
+export async function productosAlMomento(ids: number[]): Promise<Producto[]> {
+  if (ids.length === 0) return [];
+  const datos = await pedir<Paginated<Producto> | Producto[]>("/catalog/products/", {
+    ids: ids.join(","),
+    page_size: ids.length,
+    _: Date.now(),
+  });
+  return desempaquetar(datos);
 }
 
 /**

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCart } from "@/estado/carrito";
 import { useTienda } from "@/estado/tienda";
 import type { ItemCarrito } from "@/lib/tipos";
-import { formatoCantidad } from "@/lib/utiles";
+import { cantidadConUnidad, partesPresentacion } from "@/lib/cantidadHumana";
 
 /**
  * Agrega al carrito y da el feedback de que funcionó.
@@ -29,9 +29,10 @@ export function useAgregarAlCarrito(duracionMs = 1400) {
   const agregar = useCallback(
     (item: ItemCarrito) => {
       agregarAlCarrito(item);
+      const { variante, unidad } = partesPresentacion(item.presentacionNombre);
       avisar({
         nombre: item.productoNombre,
-        detalle: [formatoCantidad(item.cantidad, item.permiteFraccion), item.presentacionNombre]
+        detalle: [cantidadConUnidad(item.cantidad, unidad), variante]
           .filter(Boolean)
           .join(" · "),
         imagenUrl: item.imagenUrl,

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
 import { BarraPedidoEscritorio } from "./BarraPedidoEscritorio";
@@ -99,6 +99,12 @@ export function CapaCliente({
 }) {
   const [carritoAbierto, setCarritoAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  // Estable: el carrito engancha el teclado y el foco a esta función.
+  const cerrarCarrito = useCallback(() => {
+    setCarritoAbierto(false);
+    // Las notas de un pedido repetido son de esta apertura: ya se leyeron.
+    useTienda.getState().anotarPedido([]);
+  }, []);
   // En el checkout el pedido YA es la página, con su total fijo abajo: la
   // barra "Ver pedido" llevaría al mismo sitio y en el móvil tapaba ese total.
   const ruta = usePathname();
@@ -162,7 +168,7 @@ export function CapaCliente({
             (config.compra_directa ? (
               <CarritoCarta onCerrar={() => setCarritoAbierto(false)} />
             ) : (
-              <CartDrawer onCerrar={() => setCarritoAbierto(false)} />
+              <CartDrawer onCerrar={cerrarCarrito} />
             ))}
         </ContextoEnvoltorio.Provider>
       </ContextoCategorias.Provider>

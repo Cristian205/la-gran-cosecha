@@ -20,6 +20,8 @@ interface CartState {
   quitar: (linea: number | string) => void;
   /** Pone al día los precios de las líneas, por clave, cuando el servidor dice otros. */
   actualizarPrecios: (precios: Record<string, number>) => void;
+  /** Cambia las líneas por su versión al día (ver `lib/verificarPedido.ts`); no agrega ni quita. */
+  ponerAlDia: (items: ItemCarrito[]) => void;
   agregarPersonalizado: (item: ItemPersonalizado) => void;
   quitarPersonalizado: (id: string) => void;
   vaciar: () => void;
@@ -75,6 +77,12 @@ export const useCart = create<CartState>()(
             return nuevo === undefined ? i : { ...i, precioUnitario: nuevo };
           }),
         })),
+
+      ponerAlDia: (items) =>
+        set((state) => {
+          const alDia = new Map(items.map((i) => [claveDeLinea(i), i]));
+          return { items: state.items.map((i) => alDia.get(claveDeLinea(i)) ?? i) };
+        }),
 
       agregarPersonalizado: (item) =>
         set((state) => ({ personalizados: [...state.personalizados, item] })),

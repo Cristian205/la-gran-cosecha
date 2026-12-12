@@ -16,6 +16,9 @@ interface Props {
    * Caja $73.000" de un vistazo es justo la decisión que se está tomando.
    */
   modo?: "compacto" | "amplio";
+  /** La variedad única ya la dice otra pieza (la cabecera de la vista
+   *  rápida): no se repite aquí. Si hay varias, se eligen igual. */
+  variedadAparte?: boolean;
 }
 
 /**
@@ -108,7 +111,7 @@ export function SelectorUnidad({
  * antes unía dos `<select>` sin etiqueta. Si un eje tiene una sola opción no
  * es un control, es un dato: se muestra como texto.
  */
-export function SelectorPresentacion({ seleccion, productoNombre, modo = "compacto" }: Props) {
+export function SelectorPresentacion({ seleccion, productoNombre, modo = "compacto", variedadAparte = false }: Props) {
   const { grupos, grupo, presentacion, elegirVariante, elegirUnidad } = seleccion;
   if (!grupo || !presentacion) return null;
 
@@ -139,7 +142,8 @@ export function SelectorPresentacion({ seleccion, productoNombre, modo = "compac
             </div>
           </fieldset>
         ) : (
-          grupo.nombre && (
+          grupo.nombre &&
+          !variedadAparte && (
             <p className="selpres-eje selpres-eje--fijo">
               <span className="selpres-rotulo">Variedad</span>
               <span className="selpres-fijo">{grupo.nombre}</span>
