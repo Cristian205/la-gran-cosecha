@@ -52,6 +52,26 @@ def negocio(db):
 
 
 # ==========================================================================
+# PRUEBAS DE MIGRACIONES
+# ==========================================================================
+@pytest.fixture
+def base_migrada_al_terminar(transactional_db):
+    """
+    Devuelve el esquema a la última migración cuando acaba el test.
+
+    Un test que retrocede migraciones deja la base así para los siguientes, y
+    estos fallan por columnas que no existen sin tener nada que ver.
+    """
+    yield
+    from django.core.management import call_command
+
+    # Primero se vacía: las migraciones de datos no tienen por qué entender lo
+    # que el test haya dejado a medias.
+    call_command("flush", interactive=False, verbosity=0, inhibit_post_migrate=True)
+    call_command("migrate", interactive=False, verbosity=0)
+
+
+# ==========================================================================
 # CLIENTES HTTP
 # ==========================================================================
 @pytest.fixture

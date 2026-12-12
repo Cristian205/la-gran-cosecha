@@ -482,6 +482,31 @@ def test_el_rol_de_la_aplicacion_no_puede_saltarse_rls(settings):
     assert not salta_rls, "El rol de la app tiene BYPASSRLS: RLS no aplica"
 
 
+@pytest.mark.postgres
+def test_ninguna_politica_convierte_un_ajuste_vacio(settings, db):
+    """
+    Una conexión que ya atendió a un negocio queda con el ajuste en `''`, no en
+    NULL. Sin `NULLIF`, PostgreSQL puede evaluar `''::bigint` al planificar y la
+    consulta revienta (`tenancy/0006`). Copiar la condición vieja en una tabla
+    nueva haría fallar este test.
+    """
+    if not getattr(settings, "USA_POSTGRES_EN_TESTS", False):
+        pytest.skip("Necesita TEST_DATABASE_URL apuntando a PostgreSQL")
+
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT tablename, qual, with_check FROM pg_policies "
+            "WHERE policyname = 'aislamiento_por_negocio'"
+        )
+        politicas = cursor.fetchall()
+
+    assert politicas
+    sin_proteger = [t for t, *partes in politicas if any("NULLIF" not in (p or "") for p in partes)]
+    assert sin_proteger == []
+
+
 # ==========================================================================
 # 8. LA TIENDA EN NEXT.JS — llamada de servidor a servidor
 # ==========================================================================

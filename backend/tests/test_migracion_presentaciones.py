@@ -14,7 +14,7 @@ DESPUES = [("catalog", "0013_indice_y_restricciones_presentacion")]
 
 
 @pytest.mark.django_db(transaction=True)
-def test_la_migracion_conserva_los_productos_existentes():
+def test_la_migracion_conserva_los_productos_existentes(base_migrada_al_terminar):
     executor = MigrationExecutor(connection)
     executor.migrate(ANTES)
     viejas = executor.loader.project_state(ANTES).apps

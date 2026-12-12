@@ -161,7 +161,9 @@ class PlanoCargaViewSet(ExigeModuloPlanoCarga, TenantScopedMixin, viewsets.Model
         """Revisa el despacho y, si no hay errores, lo deja confirmado."""
         self._armar()
         with transaction.atomic():
-            plano = self.get_queryset().select_for_update().get(pk=self.get_object().pk)
+            # `of=self`: el queryset trae a quien lo confirmó, que puede ser nulo,
+            # y PostgreSQL no bloquea el lado opcional de un JOIN.
+            plano = self.get_queryset().select_for_update(of=("self",)).get(pk=self.get_object().pk)
             if plano.estado == PlanoCarga.CONFIRMADO:
                 raise ValidationError("El despacho ya está confirmado.")
             rev = confirmar_despacho(plano, request.user)

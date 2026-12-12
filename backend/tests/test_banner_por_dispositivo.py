@@ -1,6 +1,9 @@
 """
 `0054_banner_por_dispositivo`: los banners ganan foto y encuadre de tablet, y el
 hero sus ajustes de diseño y legibilidad, sin tocar lo ya guardado.
+
+No se comprueba el orden de las claves: PostgreSQL guarda el esquema en `jsonb`,
+que no lo conserva.
 """
 import pytest
 
@@ -19,9 +22,6 @@ def test_hero_y_campana_destacada_tienen_tablet():
         props = _props(codigo)
         assert props["imagen_tablet"]["formato"] == "imagen"
         assert "enfoque_tablet" in props
-        # La de tablet va justo después de la de móvil: el orden es el del formulario.
-        claves = list(props)
-        assert claves.index("imagen_tablet") == claves.index("imagen_movil") + 1
 
 
 def test_hero_tiene_ajustes_con_defaults_del_aspecto_actual():
@@ -62,9 +62,6 @@ def test_hero_tiene_estilo_de_titulo_con_default_de_siempre():
     props = _props("hero-campana")
     assert props["estilo_titulo"]["default"] == "impacto"
     assert props["estilo_titulo"]["opciones"] == ["impacto", "editorial"]
-    # Va justo después de «Color del texto», que es el orden del formulario.
-    claves = list(props)
-    assert claves.index("estilo_titulo") == claves.index("tono_texto") + 1
 
 
 def test_nosotros_hero_tiene_estilo_y_atributos():

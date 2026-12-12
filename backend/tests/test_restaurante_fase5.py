@@ -101,6 +101,16 @@ def _mover(cliente, comanda, destino, version=None):
     )
 
 
+@pytest.fixture
+def conexion_del_test(monkeypatch):
+    """
+    `database_sync_to_async` cierra las conexiones viejas al entrar y al salir.
+    Bajo `async_to_sync` corre en el hilo del test, y la que cerraría es la de su
+    transacción. En SQLite en memoria cerrar no hace nada; en PostgreSQL sí.
+    """
+    monkeypatch.setattr("channels.db.close_old_connections", lambda: None)
+
+
 class WebsocketCommunicator:
     """
     Lo mínimo de `channels.testing.WebsocketCommunicator`, sobre
@@ -354,7 +364,7 @@ def test_un_ticket_vencido_o_alterado_no_sirve(usuario_owner, restaurante, monke
 
 
 def test_el_socket_avisa_a_la_cocina_y_solo_a_quien_puede(
-    restaurante, usuario_owner, usuario_staff, django_capture_on_commit_callbacks
+    restaurante, usuario_owner, usuario_staff, django_capture_on_commit_callbacks, conexion_del_test
 ):
     """
     Sin `transaction=True`: bajo `async_to_sync`, lo que el consumer hace con
@@ -405,7 +415,9 @@ def test_el_socket_avisa_a_la_cocina_y_solo_a_quien_puede(
     async_to_sync(escenario)()
 
 
-def test_el_aviso_de_un_negocio_no_le_llega_a_otro(restaurante, usuario_owner, django_capture_on_commit_callbacks):
+def test_el_aviso_de_un_negocio_no_le_llega_a_otro(
+    restaurante, usuario_owner, django_capture_on_commit_callbacks, conexion_del_test
+):
     negocio = restaurante
     from apps.tenancy.models import Tenant
     from config.asgi import application
@@ -433,7 +445,7 @@ def test_el_aviso_de_un_negocio_no_le_llega_a_otro(restaurante, usuario_owner, d
     async_to_sync(escenario)()
 
 
-def test_no_se_abre_un_socket_para_un_negocio_ajeno(negocio, usuario_owner):
+def test_no_se_abre_un_socket_para_un_negocio_ajeno(negocio, usuario_owner, conexion_del_test):
     from apps.tenancy.models import Tenant
     from config.asgi import application
 
