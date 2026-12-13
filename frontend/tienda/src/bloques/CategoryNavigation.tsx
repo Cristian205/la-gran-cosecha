@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import { obtenerCategorias } from "@/lib/datos";
 import type { Categoria } from "@/lib/tipos";
 import { colorCategoriaTematicoTinte, iconoCategoria } from "@/lib/utiles";
+import { medirAlto } from "@/lib/altoMedido";
 import { claseDeVariante } from "./Seccion";
 import { useCatalogoContexto } from "@/contextos/CatalogoContexto";
 import { esClicNormal, hrefDeCategoria } from "@/lib/rutas";
@@ -70,21 +71,17 @@ export function CategoryNavigation({ todos_texto = "Todos", titulo = "", variant
   const hayFila = (catalogo?.categorias.length ?? 0) > 0 || categorias.length > 0;
   useEffect(() => {
     const el = nav.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const raiz = document.documentElement;
-    const obs = new ResizeObserver(() =>
-      raiz.style.setProperty("--catnav-alto", `${getComputedStyle(el).position === "sticky" ? el.offsetHeight : 0}px`)
-    );
-    obs.observe(el);
-    return () => {
-      obs.disconnect();
-      raiz.style.removeProperty("--catnav-alto");
-    };
+    if (!el) return;
+    return medirAlto(el, "--catnav-alto", { soloFija: true });
   }, [hayFila]);
 
   // La elegida, centrada en la fila. Se mueve solo la fila (`scrollTo`):
   // `scrollIntoView` movería también la página.
+  // Al abrir en «Todos», la primera, ya está a la vista: no se mide nada.
+  const huboElegida = useRef(false);
   useEffect(() => {
+    if (activa !== null) huboElegida.current = true;
+    if (!huboElegida.current) return;
     const ul = fila.current;
     const ficha = ul?.querySelector<HTMLElement>(".is-activa");
     if (!ul || !ficha || ul.scrollWidth <= ul.clientWidth) return;

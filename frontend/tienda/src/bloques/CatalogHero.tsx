@@ -5,6 +5,7 @@ import { ArrowRight, History, LayoutGrid, Package } from "lucide-react";
 import { useSiteConfig } from "@/componentes/CapaCliente";
 import { SearchBar } from "@/componentes/tienda/SearchBar";
 import { useCatalogoContexto } from "@/contextos/CatalogoContexto";
+import { CALIDAD_FONDO, srcSetImagen } from "@/lib/imagen";
 import { tiendaConCuenta } from "@/lib/navegacion";
 import { claseDeVariante } from "./Seccion";
 
@@ -96,7 +97,10 @@ export function CatalogHero({
   // Móvil: la versión liviana si el negocio la subió; si no, ninguna (el
   // pixel vacío), como antes — bajar la foto de escritorio en un teléfono
   // costaría más que lo que aporta.
-  const fuenteMovil = imagen_movil || PIXEL_VACIO;
+  // En el teléfono ocupa unos 200 px: se pide de ese ancho, no la original.
+  const fuenteMovil = imagen_movil
+    ? srcSetImagen(imagen_movil, [256, 384, 640], CALIDAD_FONDO) ?? imagen_movil
+    : PIXEL_VACIO;
 
   return (
     <section
@@ -154,7 +158,7 @@ export function CatalogHero({
         {imagen && (
           <div className="shero-media" aria-hidden="true">
             <picture>
-              <source media="(max-width: 767px)" srcSet={fuenteMovil} width={560} height={420} />
+              <source media="(max-width: 767px)" srcSet={fuenteMovil} sizes="200px" width={560} height={420} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={imagen} alt="" width={1448} height={1086} decoding="async" fetchPriority="high" />
             </picture>

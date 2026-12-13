@@ -8,16 +8,16 @@ import { categoriasDeLaTienda } from "@/lib/seo";
 import {
   colorDeMarca,
   estiloDeTarjeta,
+  fotoDeProducto,
   fuenteDeGoogle,
   hojaDeTitulos,
   variablesDeAspecto,
   variablesDelTema,
 } from "@/lib/tema";
+// Cada hoja de aquí frena el primer pintado de TODAS las páginas: las de las
+// campañas, /nosotros y /contacto entran con `EstilosDeBloques`, solo donde se
+// usan, y las legales con sus páginas.
 import "./global.css";
-import "./campanas.css";
-import "./nosotros.css";
-import "./contacto.css";
-import "./legal.css";
 import "./arranque.css";
 import "./menus.css";
 import "./carta.css";
@@ -98,7 +98,9 @@ export default async function RootLayout({
   if (!config) {
     return (
       <html lang="es">
-        <body>{children}</body>
+        <body>
+          <main>{children}</main>
+        </body>
       </html>
     );
   }
@@ -179,6 +181,7 @@ export default async function RootLayout({
       </head>
       <body
         data-compra={config.compra_directa ? "directa" : undefined}
+        data-foto={fotoDeProducto(config)}
         data-tarjeta={
           previa?.tokens["--estilo-tarjeta"]?.trim() || estiloDeTarjeta(config)
         }

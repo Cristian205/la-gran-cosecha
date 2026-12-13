@@ -21,8 +21,8 @@ export default async function PaginaMesa({
 }) {
   const { error } = await searchParams;
   return (
-    <main className="contenedor pagina-mesa">
+    <div className="contenedor pagina-mesa">
       <ExperienciaMesa errorDeEntrada={error} />
-    </main>
+    </div>
   );
 }

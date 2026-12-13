@@ -406,6 +406,18 @@ export function estiloDeTarjeta(config: SiteConfig | null): string {
 }
 
 /**
+ * Cómo se muestra la foto de los productos: entera, con margen, o llenando el
+ * marco (`undefined`, lo de siempre).
+ *
+ * Entera es un pedido de La Gran Cosecha para su tienda, no un cambio para
+ * todas. Se reconoce por el nombre porque la configuración pública no trae otro
+ * identificador; si otro negocio la pide, lo suyo es volverla un token.
+ */
+export function fotoDeProducto(config: SiteConfig | null): "entera" | undefined {
+  return config?.nombre_empresa?.trim().toLowerCase() === "la gran cosecha" ? "entera" : undefined;
+}
+
+/**
  * El color de marca resuelto a un solo hex, para lo que no entiende variables
  * CSS: el manifiesto de la app, su ícono y la barra del sistema del teléfono.
  *

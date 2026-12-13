@@ -294,6 +294,9 @@ function CatalogoInteractivo({
         producto={p}
         variante={tarjetaVariante}
         indice={i}
+        // La primera fila del teléfono: es lo más grande que se ve al abrir el
+        // catálogo, y esperar al navegador la dejaba para el final.
+        prioridad={i < 2}
         unidadPreferida={catalogo.unidadActiva}
         mostrarCategoria={badgeEnTarjeta}
       />

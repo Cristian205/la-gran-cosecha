@@ -41,6 +41,9 @@
  * que el camión del pie.
  */
 
+// Las dos imágenes van con `loading="lazy"`: la pantalla existe en el HTML de
+// todas las visitas, y así el navegador solo las baja cuando de verdad se
+// muestra (oculta con `display: none` no las pide).
 const ESLOGAN = "Frutas, verduras y más, del campo a tu negocio";
 
 /** La clave de la sesión: la pantalla sale una vez, no en cada recarga. */
@@ -63,7 +66,7 @@ const HOJA = `<svg viewBox="0 0 40 40"><path d="M6 34C6 16 18 6 36 4c-1 18-11 30
 function marcado(nombre: string, logoUrl: string | null): string {
   const n = escapar(nombre);
   const logo = logoUrl
-    ? `<img src="${escapar(logoUrl)}" alt="${n}" decoding="async" fetchpriority="high">`
+    ? `<img src="${escapar(logoUrl)}" alt="${n}" loading="lazy" decoding="async" fetchpriority="high">`
     : `<span class="arr-logo-letra">${escapar(nombre.slice(0, 1).toUpperCase())}</span>`;
 
   return `
@@ -104,7 +107,7 @@ function marcado(nombre: string, logoUrl: string | null): string {
 </div>
 
 <div class="arr-cosecha" aria-hidden="true">
-  <img src="/img/arranque/cosecha-sm.webp" srcset="/img/arranque/cosecha-sm.webp 640w, /img/arranque/cosecha.webp 1200w" sizes="(min-width: 760px) 720px, 100vw" width="1200" height="400" alt="" decoding="async">
+  <img src="/img/arranque/cosecha-sm.webp" srcset="/img/arranque/cosecha-sm.webp 640w, /img/arranque/cosecha.webp 1200w" sizes="(min-width: 760px) 720px, 100vw" width="1200" height="400" alt="" loading="lazy" decoding="async">
   <svg class="arr-ondas-inf" viewBox="0 0 400 90" preserveAspectRatio="none">
     <path class="arr-onda-4" d="M0 22C60 2 120 0 190 20s150 34 210 6v64H0Z"/>
     <path class="arr-onda-5" d="M0 58c70-24 140-26 214-6 66 18 124 16 186-10v48H0Z"/>

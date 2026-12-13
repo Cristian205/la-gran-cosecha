@@ -19,7 +19,7 @@ export type ComponenteIcono = ComponentType<PropsIcono>;
 /**
  * La URL WebP de un icono 3D. Acepta el nombre con `.png` porque así está
  * guardado en el contenido de las tiendas; los WebP salen de esos PNG con
- * `npm run iconos3d` (sin pérdida, en 256 y 128 px).
+ * `npm run iconos3d` (en 256 y 128 px).
  */
 export function rutaIcono3D(archivo: string, lado: 128 | 256 = 256): string {
   const base = archivo.replace(/\.(png|webp)$/i, "");

@@ -1071,20 +1071,3 @@
     display: block;
   }
 }
-
-/* ---------- Consentimientos del checkout ---------- */
-
-/* Los enlaces a las políticas dentro de la casilla de autorización. */
-.checkout-acuerdo a {
-  color: var(--marca-800);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-/* WhatsApp es opcional: se ve más discreto que lo obligatorio, para que nadie
-   lo confunda con una condición para comprar. */
-.checkout-acuerdo--opcional {
-  background: var(--superficie);
-  border-color: var(--borde);
-  color: color-mix(in srgb, var(--tinta) 80%, transparent);
-}

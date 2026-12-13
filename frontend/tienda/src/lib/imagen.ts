@@ -20,8 +20,12 @@
 export const ANCHOS_IMAGEN = [384, 640, 750, 828, 1080, 1200, 1920] as const;
 /** Calidad por defecto, y la de las fotos de fondo a todo el ancho (hero, escenas,
  *  banners): llevan degradado y texto encima, y a 60 no se nota la diferencia. */
-const CALIDAD = 75;
+export const CALIDAD = 75;
 export const CALIDAD_FONDO = 60;
+/** La de las fotos de producto en tarjetas, carrito y vista rápida: un cuarto
+ *  menos de bytes por foto, y en una rejilla se bajan decenas. La ficha, donde
+ *  se mira la foto en grande, se queda en 75. */
+export const CALIDAD_TARJETA = 60;
 
 function hostOptimizable(host: string): boolean {
   if (host.endsWith(".r2.dev") || host.endsWith(".cloudflarestorage.com")) return true;

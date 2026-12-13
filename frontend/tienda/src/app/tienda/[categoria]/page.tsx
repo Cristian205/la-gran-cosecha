@@ -179,7 +179,7 @@ export default async function PaginaCategoria({ params, searchParams }: Props) {
 
       <div className="pgrid">
         {productos.map((p, i) => (
-          <ProductCard key={p.id} producto={p} indice={i} mostrarCategoria={false} />
+          <ProductCard key={p.id} producto={p} indice={i} prioridad={i < 2} mostrarCategoria={false} />
         ))}
       </div>
 
