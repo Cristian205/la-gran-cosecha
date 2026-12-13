@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Producto } from "@/lib/tipos";
 import { altDeProducto, colorCategoriaTematicoTinte, iconoCategoria } from "@/lib/utiles";
-import { esOptimizable, srcSetImagen } from "@/lib/imagen";
+import { CALIDAD_TARJETA, esOptimizable, srcSetImagen } from "@/lib/imagen";
 
 interface Props {
   producto: Pick<Producto, "nombre_producto" | "imagen_url" | "categoria" | "categoria_nombre" | "imagen_alt">;
@@ -14,6 +14,8 @@ interface Props {
   /** Solo para lo que está sobre el pliegue (la vista rápida, la ficha): la
    *  imagen se pide ya y no cuando el navegador decida. */
   prioridad?: boolean;
+  /** Calidad del optimizador (ver `lib/imagen.ts`). */
+  calidad?: number;
   className?: string;
 }
 
@@ -33,7 +35,14 @@ interface Props {
  * compilar. `loading="lazy"` + `decoding="async"` y ancho/alto declarados
  * para que el navegador reserve el hueco y no salte el diseño.
  */
-export function ImagenProducto({ producto, alt, tamanoIcono = 72, prioridad = false, className = "" }: Props) {
+export function ImagenProducto({
+  producto,
+  alt,
+  tamanoIcono = 72,
+  prioridad = false,
+  calidad = CALIDAD_TARJETA,
+  className = "",
+}: Props) {
   const [cargada, setCargada] = useState(false);
   const [fallo, setFallo] = useState(false);
   // Si el optimizador no puede con una foto, se vuelve a la original una vez.
@@ -71,7 +80,7 @@ export function ImagenProducto({ producto, alt, tamanoIcono = 72, prioridad = fa
         <img
           ref={imgRef}
           src={producto.imagen_url!}
-          srcSet={original ? undefined : srcSetImagen(producto.imagen_url, [384, 640, 828])}
+          srcSet={original ? undefined : srcSetImagen(producto.imagen_url, [384, 640, 828], calidad)}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px"
           alt={alt ?? altDeProducto(producto)}
           width={600}

@@ -105,7 +105,9 @@ export function ArmazonPrevia({ inicial, origenPanel, children }: Props) {
     return (
       <ContextoArmazon.Provider value={contexto}>
         <Navbar />
-        {children}
+        {/* El único <main> de la página: lo que no es cabecera ni pie. Las
+            páginas no ponen el suyo. */}
+        <main>{children}</main>
         {!ocultarPie && <Footer />}
       </ContextoArmazon.Provider>
     );
@@ -120,7 +122,7 @@ export function ArmazonPrevia({ inicial, origenPanel, children }: Props) {
   return (
     <ContextoArmazon.Provider value={contexto}>
       <Lienzo bloques={arriba} />
-      {children}
+      <main>{children}</main>
       {!ocultarPie && <Lienzo bloques={abajo} />}
     </ContextoArmazon.Provider>
   );

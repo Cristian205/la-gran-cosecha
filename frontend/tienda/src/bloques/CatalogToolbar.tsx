@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ActiveFilters, CategoryDrawer, FilterDrawer, SortControl, UnidadControl } from "@/componentes/tienda/Filtros";
 import { SearchBar } from "@/componentes/tienda/SearchBar";
 import { useCatalogoContexto } from "@/contextos/CatalogoContexto";
+import { medirAlto } from "@/lib/altoMedido";
 import { claseDeVariante } from "./Seccion";
 
 /**
@@ -43,21 +44,10 @@ export function CatalogToolbar({ variante, titulo = "", mostrar_buscador = false
   // saltos del catálogo) empiece donde ella termina y no por debajo de ella.
   useEffect(() => {
     const el = barra.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const raiz = document.documentElement;
+    if (!el) return;
     // Solo cuenta mientras va pegada arriba: en escritorio la barra se queda
     // en su sitio (no es fija) y no tapa nada.
-    const obs = new ResizeObserver(() =>
-      raiz.style.setProperty(
-        "--tbar-alto",
-        `${getComputedStyle(el).position === "sticky" ? el.offsetHeight : 0}px`
-      )
-    );
-    obs.observe(el);
-    return () => {
-      obs.disconnect();
-      raiz.style.removeProperty("--tbar-alto");
-    };
+    return medirAlto(el, "--tbar-alto", { soloFija: true });
   }, [catalogo !== null]);
 
   // En el móvil la barra va pegada a la navbar: `--navbar-alto` era una
@@ -65,14 +55,8 @@ export function CatalogToolbar({ variante, titulo = "", mostrar_buscador = false
   // las dos, o la barra metida bajo la navbar. Se mide la real.
   useEffect(() => {
     const nav = document.querySelector<HTMLElement>(".navbar");
-    if (!nav || typeof ResizeObserver === "undefined") return;
-    const raiz = document.documentElement;
-    const obs = new ResizeObserver(() => raiz.style.setProperty("--navbar-alto", `${nav.offsetHeight}px`));
-    obs.observe(nav);
-    return () => {
-      obs.disconnect();
-      raiz.style.removeProperty("--navbar-alto");
-    };
+    if (!nav) return;
+    return medirAlto(nav, "--navbar-alto");
   }, []);
 
   if (!catalogo) return null;

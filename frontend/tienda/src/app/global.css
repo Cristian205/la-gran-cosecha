@@ -7258,7 +7258,9 @@ button.nav-inferior-item { border: 0; background: none; padding: 0; font-family:
   font-weight: 800;
   color: var(--fam-tinta);
 }
-.pgrid-grupo .pgrid-sep-sub { color: color-mix(in srgb, var(--fam-tinta) 78%, transparent); font-weight: 600; }
+/* La tinta entera: rebajada al 78 % no llegaba al contraste 4,5:1 (WCAG AA)
+   sobre la franja. La jerarquía ya la dan el tamaño y el peso. */
+.pgrid-grupo .pgrid-sep-sub { color: var(--fam-tinta); font-weight: 600; }
 .pgrid-grupo .pgrid-sep-cuenta {
   padding: 0.38rem 0.85rem;
   background: var(--fam-tinta);
@@ -11582,3 +11584,80 @@ blockquote {
 .categoria-preguntas summary { cursor: pointer; padding: 0.9rem 0; font-weight: 700; color: var(--tinta); list-style-position: inside; }
 .categoria-preguntas summary:focus-visible { outline: 2px solid var(--marca-700); outline-offset: 2px; border-radius: 4px; }
 .categoria-preguntas details p { margin: 0 0 1rem; color: var(--gris-600); line-height: 1.6; max-width: 70ch; }
+
+/* ---------- Tokens editoriales ----------
+   Los comparten las campañas, /nosotros y /contacto, que cargan su hoja aparte
+   (ver bloques/EstilosDeBloques.tsx), y el propio catálogo (`--crema`). */
+:root {
+  --crema: #f9f5f2;
+  --fuente-editorial: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --ease-cine: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Botón "Comprar" de la cabecera (solo escritorio) ---------- */
+.navbar-comprar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #1b1305;
+  background: var(--acento-500);
+  transition: background-color 0.2s, transform 0.2s var(--ease-cine);
+  white-space: nowrap;
+}
+.navbar-comprar:hover { background: var(--acento-400); transform: translateY(-1px); }
+.navbar-comprar:focus-visible { outline: 2px solid var(--acento-400); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .navbar-comprar { display: none; }
+}
+
+/* ---------- Consentimientos del checkout ---------- */
+
+/* Los enlaces a las políticas dentro de la casilla de autorización. */
+.checkout-acuerdo a {
+  color: var(--marca-800);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+/* WhatsApp es opcional: se ve más discreto que lo obligatorio, para que nadie
+   lo confunda con una condición para comprar. */
+.checkout-acuerdo--opcional {
+  background: var(--superficie);
+  border-color: var(--borde);
+  color: color-mix(in srgb, var(--tinta) 80%, transparent);
+}
+
+/* ---------- La foto, entera (La Gran Cosecha) ----------
+   Solo donde el <body> lleva `data-foto="entera"` (ver `fotoDeProducto` en
+   lib/tema.ts): las demás tiendas siguen con la foto llenando el marco.
+
+   La foto sale completa y con un margen parejo, sea cuadrada, vertical o
+   apaisada: ninguna que suba el negocio se corta y no hay que prepararla
+   antes. La <img> toma la proporción de la propia foto, no la del marco, y así
+   las que traen fondo también quedan con sus esquinas redondeadas. */
+[data-foto="entera"] :is(.pcard, .qv) .pimg:not(.pimg--sin-foto) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+[data-foto="entera"] :is(.pcard, .qv) .pimg.is-cargada { background: #fff; }
+[data-foto="entera"] :is(.pcard, .qv) .pimg.pimg img:not(.pimg-icono) {
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  object-fit: contain;
+  border-radius: 8px;
+}
+[data-foto="entera"] .pcard .pimg:not(.pimg--sin-foto) { padding: clamp(0.45rem, 4%, 0.8rem); }
+[data-foto="entera"] .pcard--compacta .pimg.pimg:not(.pimg--sin-foto) { padding: 0.25rem; }
+/* Dos tercios de las fotos son cuadradas o verticales: en un marco más
+   apaisado, enteras, se verían pequeñas. */
+[data-foto="entera"] .pcard.pcard:not(.pcard--compacta) .pcard-media { aspect-ratio: 4 / 3; }
+@media (max-width: 767px) {
+  [data-foto="entera"] .vista-tienda .pgrid .pcard:not(.pcard--compacta) .pcard-media { aspect-ratio: 4 / 3; }
+}

@@ -54,6 +54,8 @@ interface Props {
   sellos?: Sello[];
   /** Su posición dentro de la rejilla, solo para escalonar la entrada. */
   indice?: number;
+  /** La foto se pide ya: solo las primeras de una rejilla que se ve al abrir. */
+  prioridad?: boolean;
   /** La unidad del filtro "Se vende por", para arrancar en ella. */
   unidadPreferida?: number | null;
   /** El distintivo de categoría sobre la foto. Quien arma una rejilla de
@@ -93,6 +95,7 @@ function TarjetaProducto({
   etiqueta,
   sellos = [],
   indice = 0,
+  prioridad = false,
   unidadPreferida = null,
   mostrarCategoria = true,
 }: Props) {
@@ -158,6 +161,7 @@ function TarjetaProducto({
           producto={{ ...producto, imagen_url: imagenUrl ?? null }}
           alt={altDeProducto(producto, seleccion.grupo?.nombre)}
           tamanoIcono={esCompacta ? 30 : 76}
+          prioridad={prioridad}
           className={fotoCambiada ? "pimg--cambio" : ""}
         />
         {!esCompacta && mostrarCategoria && producto.categoria_nombre && (

@@ -9,7 +9,7 @@ import Link from "next/link";
  */
 export default function NoEncontrado() {
   return (
-    <main className="pagina-vacia">
+    <div className="pagina-vacia">
       <h1>Esta tienda no existe</h1>
       <p>
         La dirección por la que llegaste no corresponde a ninguna tienda activa.
@@ -18,6 +18,6 @@ export default function NoEncontrado() {
       <Link className="btn btn-verde" href="/">
         Volver al inicio
       </Link>
-    </main>
+    </div>
   );
 }

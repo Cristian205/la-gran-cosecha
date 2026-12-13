@@ -25,7 +25,7 @@ export default async function RutaNoEncontrada() {
   }
 
   return (
-    <main className="pagina-vacia">
+    <div className="pagina-vacia">
       <h1>Esta página no existe</h1>
       <p>
         La dirección a la que llegaste no corresponde a ninguna página de esta
@@ -34,6 +34,6 @@ export default async function RutaNoEncontrada() {
       <Link className="btn btn-verde" href="/">
         Volver al inicio
       </Link>
-    </main>
+    </div>
   );
 }

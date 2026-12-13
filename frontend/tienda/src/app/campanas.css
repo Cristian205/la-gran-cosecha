@@ -7,12 +7,6 @@
    el movimiento es transform/opacity (nada dispara layout) y se apaga con
    `prefers-reduced-motion`.
    ========================================================================== */
-:root {
-  --crema: #f9f5f2;
-  --fuente-editorial: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
-  --ease-cine: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .cmp-inner {
   width: min(100% - 2.4rem, 1240px);
   margin-inline: auto;
@@ -1861,26 +1855,6 @@
   .hc-scroll i { animation: none; }
   .cmp-btn,
   .cmp-btn svg { transition: none; }
-}
-
-/* ---------- Botón "Comprar" de la cabecera (solo escritorio) ---------- */
-.navbar-comprar {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.5rem;
-  padding: 0 1.25rem;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: #1b1305;
-  background: var(--acento-500);
-  transition: background-color 0.2s, transform 0.2s var(--ease-cine);
-  white-space: nowrap;
-}
-.navbar-comprar:hover { background: var(--acento-400); transform: translateY(-1px); }
-.navbar-comprar:focus-visible { outline: 2px solid var(--acento-400); outline-offset: 3px; }
-@media (max-width: 900px) {
-  .navbar-comprar { display: none; }
 }
 
 /* Una página que ya termina con `cierre-cta` no necesita el CTA del pie

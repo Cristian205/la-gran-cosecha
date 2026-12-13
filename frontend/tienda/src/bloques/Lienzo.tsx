@@ -1,6 +1,8 @@
 import { Fragment, type CSSProperties } from "react";
 import type { BloqueColocado } from "@/lib/tipos";
 import { variablesDeBloque } from "@/lib/tema";
+import { EstilosDeBloques } from "./EstilosDeBloques";
+import { hojasDeTipos } from "./hojasDeBloques";
 import { componenteDe } from "./registro";
 
 /**
@@ -68,6 +70,7 @@ export function Lienzo({ bloques, datos = {}, marcarBloques = false }: Props) {
 
   return (
     <>
+      <EstilosDeBloques hojas={hojasDeTipos(bloques.map((b) => b.tipo))} />
       {tramos.map((tramo, i) => {
         const contenido = (
           <Piezas bloques={tramo.bloques} datos={datos} marcar={marcarBloques} />

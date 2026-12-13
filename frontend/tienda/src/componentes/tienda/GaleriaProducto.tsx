@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { imagenDeGrupo, type SeleccionProducto } from "@/hooks/useSeleccionProducto";
 import type { Producto } from "@/lib/tipos";
-import { srcSetImagen } from "@/lib/imagen";
+import { CALIDAD, srcSetImagen } from "@/lib/imagen";
 import { ImagenProducto } from "./ImagenProducto";
 import { altDeProducto } from "@/lib/utiles";
 
@@ -70,6 +70,7 @@ export function GaleriaProducto({ producto, seleccion }: { producto: Producto; s
           alt={altDeProducto(producto, verGeneral ? null : grupo?.nombre)}
           tamanoIcono={200}
           prioridad
+          calidad={CALIDAD}
         />
       </div>
 
