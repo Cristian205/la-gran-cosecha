@@ -1671,6 +1671,12 @@ button.pres-mas:hover { background: var(--verde-claro); border-color: color-mix(
 }
 .archivo-info .meta { font-size: .72rem; color: var(--gris); }
 .archivo-acciones { display: flex; gap: .35rem; padding: 0 .65rem .6rem; }
+.archivos-mas {
+  display: flex; flex-direction: column; align-items: center; gap: .5rem; padding-top: 1.2rem;
+  font-size: .8rem; color: var(--gris);
+}
+.archivo-editar-previa { display: flex; flex-direction: column; align-items: center; gap: .4rem; margin-bottom: 1rem; font-size: .78rem; color: var(--gris); }
+.archivo-editar-previa img { max-width: 100%; max-height: 220px; border-radius: var(--radio-sm); object-fit: contain; background: var(--gris-claro); }
 
 /* ---------- Combobox (components/Combobox.tsx) ----------
    El botón se ve como un campo; la lista flota en <body>. */

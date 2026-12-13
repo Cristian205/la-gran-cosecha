@@ -644,6 +644,7 @@ export interface Archivo {
   id: number;
   url: string | null;
   nombre_original: string;
+  texto_alternativo: string;
   tipo: "IMAGEN" | "VIDEO" | "DOCUMENTO";
   content_type: string;
   tamano: number;

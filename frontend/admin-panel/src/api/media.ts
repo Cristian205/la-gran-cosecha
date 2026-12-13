@@ -1,18 +1,20 @@
 import type { Archivo, Paginated } from "../types";
 import { api } from "./client";
 
-function unwrap<T>(data: Paginated<T> | T[]): T[] {
-  return Array.isArray(data) ? data : data.results;
+/** Una página de la biblioteca, con el total y el peso de todo lo que coincide. */
+export interface PaginaArchivos extends Paginated<Archivo> {
+  tamano_total: number;
 }
 
 export async function obtenerArchivos(params?: {
   tipo?: Archivo["tipo"];
   search?: string;
-}): Promise<Archivo[]> {
-  const { data } = await api.get<Paginated<Archivo> | Archivo[]>("/media/archivos/", {
-    params: { ...params, page_size: 100 },
+  page?: number;
+}): Promise<PaginaArchivos> {
+  const { data } = await api.get<PaginaArchivos>("/media/archivos/", {
+    params: { ...params, page_size: 60 },
   });
-  return unwrap(data);
+  return data;
 }
 
 export async function subirArchivo(archivo: File, nombreOriginal?: string): Promise<Archivo> {
@@ -25,10 +27,11 @@ export async function subirArchivo(archivo: File, nombreOriginal?: string): Prom
   return data;
 }
 
-export async function renombrarArchivo(id: number, nombre: string): Promise<Archivo> {
-  const { data } = await api.patch<Archivo>(`/media/archivos/${id}/`, {
-    nombre_original: nombre,
-  });
+export async function actualizarArchivo(
+  id: number,
+  cambios: Partial<Pick<Archivo, "nombre_original" | "texto_alternativo">>
+): Promise<Archivo> {
+  const { data } = await api.patch<Archivo>(`/media/archivos/${id}/`, cambios);
   return data;
 }
 

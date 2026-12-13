@@ -21,6 +21,9 @@ class Archivo(ModeloConTenant):
 
     archivo = models.FileField(upload_to=ruta_biblioteca)
     nombre_original = models.CharField(max_length=255)
+    # 125, como `Producto.imagen_alt`: al elegir la foto de la biblioteca, el
+    # formulario del producto lo propone como su texto alternativo.
+    texto_alternativo = models.CharField(max_length=125, blank=True, default="")
     tipo = models.CharField(max_length=20, choices=TIPOS)
     content_type = models.CharField(max_length=100)
     tamano = models.PositiveIntegerField(help_text="Tamaño en bytes")

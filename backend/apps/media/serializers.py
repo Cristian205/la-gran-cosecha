@@ -23,7 +23,8 @@ class ArchivoSerializer(serializers.ModelSerializer):
     """
     Sube un archivo derivando tipo/content_type/tamaño/dimensiones del propio
     `UploadedFile` — el cliente solo manda `archivo` y, opcionalmente,
-    `nombre_original`.
+    `nombre_original` y `texto_alternativo`, que son también lo único que se
+    puede editar después.
     """
 
     url = serializers.SerializerMethodField()
@@ -36,6 +37,7 @@ class ArchivoSerializer(serializers.ModelSerializer):
             "url",
             "archivo",
             "nombre_original",
+            "texto_alternativo",
             "tipo",
             "content_type",
             "tamano",
@@ -84,6 +86,11 @@ class ArchivoSerializer(serializers.ModelSerializer):
                 f"El archivo supera el límite de {limite_mb}MB para este tipo."
             )
         return value
+
+    def update(self, instance, validated_data):
+        # Los bytes no se reemplazan: hay páginas que ya usan esa URL.
+        validated_data.pop("archivo", None)
+        return super().update(instance, validated_data)
 
     def create(self, validated_data):
         archivo = validated_data["archivo"]

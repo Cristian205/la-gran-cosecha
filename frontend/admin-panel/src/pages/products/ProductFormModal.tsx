@@ -429,6 +429,9 @@ export function ProductFormModal({
                 valor={imagen}
                 urlActual={producto?.imagen_url ?? null}
                 onCambiar={setImagen}
+                onElegirDeBiblioteca={(a) =>
+                  setSeo((s) => (s.imagen_alt.trim() ? s : { ...s, imagen_alt: a.texto_alternativo }))
+                }
                 accept="image/png,image/jpeg,image/webp"
                 ayuda="Imagen cuadrada y bien iluminada: ayuda a vender más."
                 pie={

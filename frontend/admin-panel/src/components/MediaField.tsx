@@ -14,6 +14,8 @@ interface Props {
   valor: File | null;
   urlActual: string | null;
   onCambiar: (file: File | null) => void;
+  /** Al elegir de la biblioteca, para aprovechar lo que ya se sabe de la imagen (su alt). */
+  onElegirDeBiblioteca?: (archivo: Archivo) => void;
   ayuda?: string;
   accept?: string;
   /** Si se pasa, permite quitar la imagen YA guardada (se aplica al guardar). */
@@ -39,6 +41,16 @@ function aceptado(file: File, accept: string): boolean {
     .some((t) => (t.endsWith("/*") ? file.type.startsWith(t.slice(0, -1)) : file.type === t));
 }
 
+/**
+ * El nombre con extensión: en la biblioteca se puede llamar «Arveja verde», y
+ * el backend rechaza una imagen cuyo nombre no termine en una conocida.
+ */
+function nombreDeArchivo(a: Archivo): string {
+  if (/\.(jpe?g|png|webp|gif|svg)$/i.test(a.nombre_original)) return a.nombre_original;
+  const extension = a.content_type.split("/")[1]?.replace("svg+xml", "svg").replace("jpeg", "jpg");
+  return `${a.nombre_original}.${extension}`;
+}
+
 const nombreFormatos = (accept: string) =>
   accept
     .split(",")
@@ -56,6 +68,7 @@ export function MediaField({
   valor,
   urlActual,
   onCambiar,
+  onElegirDeBiblioteca,
   ayuda,
   accept = ACCEPT_DEFAULT,
   quitada = false,
@@ -101,8 +114,9 @@ export function MediaField({
     setPickerAbierto(false);
     try {
       const blob = await descargarArchivo(archivo.id);
-      const file = new File([blob], archivo.nombre_original, { type: archivo.content_type });
+      const file = new File([blob], nombreDeArchivo(archivo), { type: archivo.content_type });
       onCambiar(file);
+      onElegirDeBiblioteca?.(archivo);
       setRechazo(null);
       setAviso(diagnosticoBajo(archivo));
     } catch {

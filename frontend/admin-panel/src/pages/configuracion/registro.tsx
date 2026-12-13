@@ -55,10 +55,10 @@ export interface CategoriaConfig {
   items: ItemConfig[];
 }
 
-const envolver = (titulo: string, descripcion: string, Tab: ComponentType): ComponentType =>
+const envolver = (titulo: string, descripcion: string, Tab: ComponentType, completa = false): ComponentType =>
   function VistaHeredada() {
     return (
-      <VistaEnvuelta titulo={titulo} descripcion={descripcion}>
+      <VistaEnvuelta titulo={titulo} descripcion={descripcion} completa={completa}>
         <Tab />
       </VistaEnvuelta>
     );
@@ -102,7 +102,7 @@ export const CATEGORIAS: CategoriaConfig[] = [
       { clave: "contenido/beneficios", titulo: "Beneficios", descripcion: "Envíos, horarios y garantías.", icono: Sparkles, permiso: PERMISO_CONTENIDO, palabras: "beneficio envio garantia ventajas", Vista: BeneficiosVista },
       { clave: "contenido/testimonios", titulo: "Testimonios", descripcion: "Opiniones de tus clientes.", icono: MessageSquareQuote, permiso: PERMISO_CONTENIDO, palabras: "testimonio opinion reseña estrellas", Vista: TestimoniosVista },
       { clave: "contenido/confianza", titulo: "Confianza", descripcion: "Insignias y cifras que dan seguridad.", icono: ShieldCheck, permiso: PERMISO_CONTENIDO, palabras: "confianza insignias sellos estadisticas cifras", Vista: envolver("Confianza", "Insignias y cifras que dan seguridad al comprar.", TrustBadgesTab) },
-      { clave: "contenido/archivos", titulo: "Archivos", descripcion: "La biblioteca de imágenes y documentos.", icono: FolderOpen, permiso: PERMISO_CONTENIDO, palabras: "archivos imagenes biblioteca fotos medios", Vista: envolver("Archivos", "Imágenes y documentos para reutilizar en toda la tienda.", ArchivosTab) },
+      { clave: "contenido/archivos", titulo: "Archivos", descripcion: "La biblioteca de imágenes y documentos.", icono: FolderOpen, permiso: PERMISO_CONTENIDO, palabras: "archivos imagenes biblioteca fotos medios", Vista: envolver("Archivos", "Imágenes y documentos para reutilizar en toda la tienda.", ArchivosTab, true) },
     ],
   },
   {
