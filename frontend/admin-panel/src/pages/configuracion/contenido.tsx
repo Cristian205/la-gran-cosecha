@@ -335,9 +335,20 @@ export const TestimoniosVista = () => <ListaContenido cfg={TESTIMONIOS} />;
 export const OfertasVista = () => <ListaContenido cfg={OFERTAS} />;
 
 /** Una vista heredada (páginas, confianza, archivos) con la cabecera del centro. */
-export function VistaEnvuelta({ titulo, descripcion, children }: { titulo: string; descripcion: string; children: ReactNode }) {
+export function VistaEnvuelta({
+  titulo,
+  descripcion,
+  completa = false,
+  children,
+}: {
+  titulo: string;
+  descripcion: string;
+  /** Todo el ancho disponible: para cuadrículas, no para formularios. */
+  completa?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="cfg-vista">
+    <div className={`cfg-vista ${completa ? "cfg-vista--completa" : ""}`}>
       <CabeceraVista titulo={titulo} descripcion={descripcion} />
       <div className="cfg-heredada">{children}</div>
     </div>

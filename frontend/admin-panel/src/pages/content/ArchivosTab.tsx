@@ -1,11 +1,14 @@
-import { Copy, FolderUp, Search, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { eliminarArchivo, obtenerArchivos, subirArchivo } from "../../api/media";
+import { Copy, FolderUp, Pencil, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { eliminarArchivo, subirArchivo } from "../../api/media";
 import { ArchivosGrid } from "../../components/ArchivosGrid";
+import { CargarMasArchivos } from "../../components/CargarMasArchivos";
 import { Tooltip } from "../../components/Tooltip";
+import { usarBiblioteca } from "../../components/usarBiblioteca";
 import type { Archivo } from "../../types";
 import { extraerMensajeError, formatoTamano } from "../../utils";
 import { alertaError, confirmarEliminar } from "../../utils/alertas";
+import { ArchivoFormModal } from "./ArchivoFormModal";
 
 const FILTROS: { valor: Archivo["tipo"] | ""; etiqueta: string }[] = [
   { valor: "", etiqueta: "Todos" },
@@ -18,27 +21,14 @@ const TIPOS_ACEPTADOS =
   "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/webm,video/quicktime,application/pdf";
 
 export function ArchivosTab() {
-  const [archivos, setArchivos] = useState<Archivo[]>([]);
-  const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Archivo["tipo"] | "">("");
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiadoId, setCopiadoId] = useState<number | null>(null);
-
-  function cargar() {
-    setCargando(true);
-    obtenerArchivos({ tipo: filtro || undefined, search: busqueda || undefined })
-      .then(setArchivos)
-      .catch(() => setError("No se pudieron cargar los archivos."))
-      .finally(() => setCargando(false));
-  }
-
-  useEffect(() => {
-    const t = setTimeout(cargar, 250);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busqueda, filtro]);
+  const [editando, setEditando] = useState<Archivo | null>(null);
+  const biblioteca = usarBiblioteca({ tipo: filtro || undefined, busqueda });
+  const { archivos, total, peso, cargando } = biblioteca;
 
   async function subir(lista: FileList | null) {
     if (!lista || lista.length === 0) return;
@@ -48,11 +38,12 @@ export function ArchivosTab() {
       for (const archivo of Array.from(lista)) {
         await subirArchivo(archivo);
       }
-      cargar();
     } catch {
       setError("No se pudo subir uno o más archivos (revisa el formato y el tamaño).");
     } finally {
       setSubiendo(false);
+      // También si una falló: las anteriores ya están en la biblioteca.
+      void biblioteca.recargar();
     }
   }
 
@@ -61,7 +52,7 @@ export function ArchivosTab() {
       return;
     try {
       await eliminarArchivo(a.id);
-      cargar();
+      biblioteca.quitar(a);
     } catch (err) {
       alertaError(extraerMensajeError(err, "No se pudo eliminar el archivo."));
     }
@@ -79,10 +70,10 @@ export function ArchivosTab() {
     <div className="panel">
       <div className="cabecera">
         <h2>
-          Biblioteca de archivos ({archivos.length})
-          {archivos.length > 0 && (
-            <span className="archivos-peso-total" title="Lo que ocupan los archivos que se ven ahora">
-              {" "}· {formatoTamano(archivos.reduce((suma, a) => suma + (a.tamano || 0), 0))} en total
+          Biblioteca de archivos ({total})
+          {total > 0 && (
+            <span className="archivos-peso-total" title="Lo que ocupan todos los archivos que coinciden con la búsqueda y el filtro">
+              {" "}· {formatoTamano(peso)} en total
             </span>
           )}
         </h2>
@@ -99,9 +90,9 @@ export function ArchivosTab() {
         </label>
       </div>
 
-      {error && (
+      {(error ?? biblioteca.error) && (
         <div className="error-box" style={{ margin: "0 1.2rem 1rem" }}>
-          {error}
+          {error ?? biblioteca.error}
         </div>
       )}
 
@@ -134,6 +125,16 @@ export function ArchivosTab() {
           cargando={cargando}
           renderAcciones={(a) => (
             <>
+              <Tooltip label="Editar">
+                <button
+                  type="button"
+                  className="btn-icon editar"
+                  onClick={() => setEditando(a)}
+                  aria-label={`Editar ${a.nombre_original}`}
+                >
+                  <Pencil size={15} />
+                </button>
+              </Tooltip>
               <Tooltip label={copiadoId === a.id ? "¡Copiado!" : "Copiar enlace"}>
                 <button
                   type="button"
@@ -157,7 +158,27 @@ export function ArchivosTab() {
             </>
           )}
         />
+        {!cargando && (
+          <CargarMasArchivos
+            mostrados={archivos.length}
+            total={total}
+            hayMas={biblioteca.hayMas}
+            cargando={biblioteca.cargandoMas}
+            onCargar={biblioteca.cargarMas}
+          />
+        )}
       </div>
+
+      {editando && (
+        <ArchivoFormModal
+          archivo={editando}
+          onCerrar={() => setEditando(null)}
+          onGuardado={(guardado) => {
+            biblioteca.reemplazar(guardado);
+            setEditando(null);
+          }}
+        />
+      )}
     </div>
   );
 }

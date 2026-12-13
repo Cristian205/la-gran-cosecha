@@ -40,7 +40,7 @@ export function ArchivosGrid({ archivos, cargando, onClicTarjeta, renderAcciones
         >
           <div className="archivo-thumb">
             {a.tipo === "IMAGEN" && a.url ? (
-              <img src={a.url} alt={a.nombre_original} loading="lazy" />
+              <img src={a.url} alt={a.texto_alternativo || a.nombre_original} loading="lazy" />
             ) : a.tipo === "VIDEO" ? (
               <FileVideo size={28} />
             ) : (

@@ -1,9 +1,10 @@
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
-import { obtenerArchivos } from "../api/media";
+import { useState } from "react";
 import type { Archivo } from "../types";
 import { ArchivosGrid } from "./ArchivosGrid";
+import { CargarMasArchivos } from "./CargarMasArchivos";
 import { Modal } from "./Modal";
+import { usarBiblioteca } from "./usarBiblioteca";
 
 interface Props {
   onCerrar: () => void;
@@ -11,19 +12,11 @@ interface Props {
 }
 
 export function MediaPickerModal({ onCerrar, onSeleccionar }: Props) {
-  const [archivos, setArchivos] = useState<Archivo[]>([]);
-  const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
-
-  useEffect(() => {
-    setCargando(true);
-    const t = setTimeout(() => {
-      obtenerArchivos({ tipo: "IMAGEN", search: busqueda || undefined })
-        .then(setArchivos)
-        .finally(() => setCargando(false));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [busqueda]);
+  const { archivos, total, hayMas, cargando, cargandoMas, error, cargarMas } = usarBiblioteca({
+    tipo: "IMAGEN",
+    busqueda,
+  });
 
   return (
     <Modal ancho titulo="Elegir de la biblioteca" onCerrar={onCerrar}>
@@ -37,7 +30,17 @@ export function MediaPickerModal({ onCerrar, onSeleccionar }: Props) {
           autoFocus
         />
       </div>
+      {error && <div className="error-box">{error}</div>}
       <ArchivosGrid archivos={archivos} cargando={cargando} onClicTarjeta={onSeleccionar} />
+      {!cargando && (
+        <CargarMasArchivos
+          mostrados={archivos.length}
+          total={total}
+          hayMas={hayMas}
+          cargando={cargandoMas}
+          onCargar={cargarMas}
+        />
+      )}
     </Modal>
   );
 }
